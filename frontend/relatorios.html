@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeleTracks — Relatórios e Trajeto</title>
+  <link rel="icon" type="image/png" href="assets/img/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="assets/css/tokens.css" />
+  <link rel="stylesheet" href="assets/css/mapa.css" />
+  <link rel="stylesheet" href="assets/css/painel.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra lateral escura -->
+    <nav class="nav-lateral" aria-label="Navegação principal">
+      <a href="mapa.html" class="nav-logo" aria-label="TeleTracks">
+        <img
+          src="assets/img/logo.png"
+          alt="TeleTracks"
+          onerror="this.hidden=true; this.parentElement.classList.add('sem-logo'); this.nextElementSibling.hidden=false;"
+        />
+        <svg class="icone icone-lg" aria-hidden="true" hidden>
+          <use href="assets/img/icons.svg#navigation"></use>
+        </svg>
+      </a>
+
+      <div class="nav-itens">
+        <a href="mapa.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#map"></use>
+          </svg>
+          <span>Mapa</span>
+        </a>
+        <a href="entregas.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#package"></use>
+          </svg>
+          <span>Entregas</span>
+        </a>
+        <a href="clientes.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#building-2"></use>
+          </svg>
+          <span>Clientes</span>
+        </a>
+        <a href="motoristas.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#users"></use>
+          </svg>
+          <span>Motoristas</span>
+        </a>
+        <a href="relatorios.html" class="nav-link ativo" aria-current="page">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#chart-column"></use>
+          </svg>
+          <span>Relatórios</span>
+        </a>
+      </div>
+    </nav>
+
+    <main class="area-pagina">
+      <header class="cabecalho-pagina">
+        <div>
+          <h1>Relatórios</h1>
+          <p>Tempo de permanência por cliente e motorista, exportação CSV e trajeto diário.</p>
+        </div>
+        <div class="acoes-cabecalho">
+          <button type="button" id="btn-exportar-csv" class="btn-tt btn-tt-primario">
+            <svg class="icone icone-sm" aria-hidden="true">
+              <use href="assets/img/icons.svg#chart-column"></use>
+            </svg>
+            <span>Exportar CSV</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="caixa-erro" class="alerta-banner alerta-banner-erro" hidden></div>
+
+      <!-- Indicadores do período -->
+      <section class="indicadores" aria-label="Resumo do período">
+        <div class="indicador-card" style="background: var(--surface);">
+          <svg class="icone indicador-icone-total" aria-hidden="true">
+            <use href="assets/img/icons.svg#map-pin"></use>
+          </svg>
+          <span class="indicador-valor" id="res-visitas">0</span>
+          <span class="indicador-rotulo">Visitas no período</span>
+        </div>
+        <div class="indicador-card" style="background: var(--surface);">
+          <svg class="icone indicador-icone-online" aria-hidden="true">
+            <use href="assets/img/icons.svg#timer"></use>
+          </svg>
+          <span class="indicador-valor" id="res-total">0 min</span>
+          <span class="indicador-rotulo">Tempo total</span>
+        </div>
+        <div class="indicador-card" style="background: var(--surface);">
+          <svg class="icone indicador-icone-total" aria-hidden="true">
+            <use href="assets/img/icons.svg#clock"></use>
+          </svg>
+          <span class="indicador-valor" id="res-media">0 min</span>
+          <span class="indicador-rotulo">Tempo médio por visita</span>
+        </div>
+      </section>
+
+      <!-- Tabela de permanência -->
+      <section class="cartao-branco">
+        <div class="cartao-topo-barra">
+          <h2>Permanência por cliente e motorista</h2>
+        </div>
+        <div class="barra-filtros">
+          <div class="campo-grupo">
+            <label for="filtro-inicio">Início</label>
+            <input type="date" id="filtro-inicio" class="campo-input" />
+          </div>
+          <div class="campo-grupo">
+            <label for="filtro-fim">Fim</label>
+            <input type="date" id="filtro-fim" class="campo-input" />
+          </div>
+          <div class="campo-grupo">
+            <label for="filtro-motorista">Motorista</label>
+            <select id="filtro-motorista" class="campo-select">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label for="filtro-cliente">Cliente</label>
+            <select id="filtro-cliente" class="campo-select">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <button type="button" id="btn-filtrar" class="btn-tt btn-tt-primario">
+            Filtrar
+          </button>
+        </div>
+
+        <div class="tabela-container">
+          <table class="tabela-tt">
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Motorista / Aparelho</th>
+                <th>Chegada</th>
+                <th>Saída</th>
+                <th>Duração</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-relatorio">
+              <tr><td colspan="6"><div class="estado-vazio-box">Carregando...</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Trajeto do dia no mapa -->
+      <section class="cartao-branco">
+        <div class="cartao-topo-barra">
+          <h2>Trajeto do dia</h2>
+          <span id="info-trajeto" class="motorista-sub">Selecione um aparelho e uma data</span>
+        </div>
+        <div class="barra-filtros">
+          <div class="campo-grupo" style="min-width: 220px;">
+            <label for="trajeto-dispositivo">Aparelho / Motorista</label>
+            <select id="trajeto-dispositivo" class="campo-select">
+              <option value="">Selecione...</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label for="trajeto-data">Data</label>
+            <input type="date" id="trajeto-data" class="campo-input" />
+          </div>
+          <button type="button" id="btn-carregar-trajeto" class="btn-tt btn-tt-primario">
+            Ver trajeto
+          </button>
+        </div>
+        <div style="height: 380px; width: 100%; position: relative;">
+          <div id="mapa-trajeto" style="width: 100%; height: 100%;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script type="module" src="assets/js/relatorios.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Configuração de deploy do painel web TeleTracks no Netlify
+# Frontend estático (HTML, CSS e JavaScript ES modules), sem etapa de build.
+
+[build]
+  publish = "frontend"
+
+# Cabeçalhos básicos de segurança para todas as páginas
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=()"
+
+# Evita cache agressivo nas páginas HTML para que atualizações apareçam rápido
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

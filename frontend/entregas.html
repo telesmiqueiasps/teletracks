@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeleTracks — Entregas</title>
+  <link rel="icon" type="image/png" href="assets/img/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="assets/css/tokens.css" />
+  <link rel="stylesheet" href="assets/css/mapa.css" />
+  <link rel="stylesheet" href="assets/css/painel.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra lateral escura -->
+    <nav class="nav-lateral" aria-label="Navegação principal">
+      <a href="mapa.html" class="nav-logo" aria-label="TeleTracks">
+        <img
+          src="assets/img/logo.png"
+          alt="TeleTracks"
+          onerror="this.hidden=true; this.parentElement.classList.add('sem-logo'); this.nextElementSibling.hidden=false;"
+        />
+        <svg class="icone icone-lg" aria-hidden="true" hidden>
+          <use href="assets/img/icons.svg#navigation"></use>
+        </svg>
+      </a>
+
+      <div class="nav-itens">
+        <a href="mapa.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#map"></use>
+          </svg>
+          <span>Mapa</span>
+        </a>
+        <a href="entregas.html" class="nav-link ativo" aria-current="page">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#package"></use>
+          </svg>
+          <span>Entregas</span>
+        </a>
+        <a href="clientes.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#building-2"></use>
+          </svg>
+          <span>Clientes</span>
+        </a>
+        <a href="motoristas.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#users"></use>
+          </svg>
+          <span>Motoristas</span>
+        </a>
+        <a href="relatorios.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#chart-column"></use>
+          </svg>
+          <span>Relatórios</span>
+        </a>
+      </div>
+    </nav>
+
+    <main class="area-pagina">
+      <header class="cabecalho-pagina">
+        <div>
+          <h1>Entregas</h1>
+          <p>Acompanhe o status e a linha do tempo de chegada, saída e permanência.</p>
+        </div>
+        <div class="acoes-cabecalho">
+          <button type="button" id="btn-filtrar" class="btn-tt">
+            <svg class="icone icone-sm" aria-hidden="true">
+              <use href="assets/img/icons.svg#refresh-cw"></use>
+            </svg>
+            <span>Atualizar</span>
+          </button>
+          <button type="button" id="btn-abrir-nova-entrega" class="btn-tt btn-tt-primario">
+            <svg class="icone icone-sm" aria-hidden="true">
+              <use href="assets/img/icons.svg#plus"></use>
+            </svg>
+            <span>Nova entrega</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="caixa-erro" class="alerta-banner alerta-banner-erro" hidden></div>
+      <div id="caixa-sucesso" class="alerta-banner alerta-banner-sucesso" hidden></div>
+
+      <section class="cartao-branco">
+        <div class="barra-filtros">
+          <div class="campo-grupo">
+            <label for="filtro-data">Data</label>
+            <input type="date" id="filtro-data" class="campo-input" />
+          </div>
+          <div class="campo-grupo">
+            <label for="filtro-motorista">Motorista</label>
+            <select id="filtro-motorista" class="campo-select">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label for="filtro-status">Status</label>
+            <select id="filtro-status" class="campo-select">
+              <option value="">Todos</option>
+              <option value="pendente">Pendente</option>
+              <option value="no_local">No local</option>
+              <option value="concluida">Concluída</option>
+              <option value="cancelada">Cancelada</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="tabela-container">
+          <table class="tabela-tt">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Cliente</th>
+                <th>Motorista</th>
+                <th>Status</th>
+                <th>Linha do tempo</th>
+                <th>Alterar status</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-entregas">
+              <tr><td colspan="6" class="estado-vazio-box">Carregando entregas...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Gaveta lateral direita: nova entrega -->
+  <div id="backdrop-entrega" class="backdrop-gaveta" hidden></div>
+  <section id="gaveta-entrega" class="gaveta-form" hidden aria-label="Nova entrega">
+    <div class="gaveta-form-topo">
+      <h2>Nova entrega</h2>
+      <button type="button" id="btn-fechar-entrega" class="btn-icone" aria-label="Fechar">
+        <svg class="icone icone-sm" aria-hidden="true">
+          <use href="assets/img/icons.svg#x"></use>
+        </svg>
+      </button>
+    </div>
+
+    <form id="form-entrega" class="gaveta-form-corpo">
+      <div class="campo-grupo">
+        <label for="entrega-cliente">Cliente *</label>
+        <select id="entrega-cliente" class="campo-select" required>
+          <option value="">Selecione...</option>
+        </select>
+      </div>
+      <div class="campo-grupo">
+        <label for="entrega-motorista">Motorista *</label>
+        <select id="entrega-motorista" class="campo-select" required>
+          <option value="">Selecione...</option>
+        </select>
+      </div>
+      <div class="linha-dois-campos">
+        <div class="campo-grupo">
+          <label for="entrega-data">Data *</label>
+          <input type="date" id="entrega-data" class="campo-input" required />
+        </div>
+        <div class="campo-grupo">
+          <label for="entrega-ordem">Ordem</label>
+          <input type="number" id="entrega-ordem" class="campo-input" min="1" placeholder="1" />
+        </div>
+      </div>
+      <div class="campo-grupo">
+        <label for="entrega-nota">Observação / NF</label>
+        <input type="text" id="entrega-nota" class="campo-input" maxlength="500" placeholder="Opcional" />
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:auto; padding-top:8px;">
+        <button type="submit" class="btn-tt btn-tt-primario" style="flex:1;">Salvar entrega</button>
+        <button type="button" id="btn-cancelar-entrega" class="btn-tt">Cancelar</button>
+      </div>
+    </form>
+  </section>
+
+  <script type="module" src="assets/js/entregas.js"></script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeleTracks — Mapa em Tempo Real</title>
+  <link rel="icon" type="image/png" href="assets/img/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="assets/css/tokens.css" />
+  <link rel="stylesheet" href="assets/css/mapa.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra lateral escura de navegação -->
+    <nav class="nav-lateral" aria-label="Navegação principal">
+      <a href="mapa.html" class="nav-logo" aria-label="TeleTracks">
+        <img
+          src="assets/img/logo.png"
+          alt="TeleTracks"
+          onerror="this.hidden=true; this.parentElement.classList.add('sem-logo'); this.nextElementSibling.hidden=false;"
+        />
+        <svg class="icone icone-lg" aria-hidden="true" hidden>
+          <use href="assets/img/icons.svg#navigation"></use>
+        </svg>
+      </a>
+
+      <div class="nav-itens">
+        <a href="mapa.html" class="nav-link ativo" aria-current="page">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#map"></use>
+          </svg>
+          <span>Mapa</span>
+        </a>
+        <a href="entregas.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#package"></use>
+          </svg>
+          <span>Entregas</span>
+        </a>
+        <a href="clientes.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#building-2"></use>
+          </svg>
+          <span>Clientes</span>
+        </a>
+        <a href="motoristas.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#users"></use>
+          </svg>
+          <span>Motoristas</span>
+        </a>
+        <a href="relatorios.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#chart-column"></use>
+          </svg>
+          <span>Relatórios</span>
+        </a>
+      </div>
+    </nav>
+
+    <!-- Palco principal com mapa em tela cheia e painéis flutuantes -->
+    <main id="palco-mapa" class="palco-mapa">
+      <div id="mapa" aria-label="Mapa de veículos em tempo real"></div>
+
+      <!-- Botão para reabrir o painel lateral quando recolhido -->
+      <button
+        type="button"
+        id="btn-expandir-painel"
+        class="btn-expandir-painel"
+        aria-label="Expandir painel de motoristas"
+        aria-expanded="false"
+        hidden
+      >
+        <svg class="icone" aria-hidden="true">
+          <use href="assets/img/icons.svg#chevron-right"></use>
+        </svg>
+        <span>Motoristas</span>
+        <span id="contador-expandir" class="btn-expandir-contador">0</span>
+      </button>
+
+      <!-- Painel flutuante de motoristas (recolhível) -->
+      <aside id="painel-motoristas" class="painel-motoristas" aria-label="Lista de motoristas e aparelhos">
+        <div class="puxador-mobile" aria-hidden="true">
+          <span class="puxador-barra"></span>
+        </div>
+
+        <div class="painel-cabecalho">
+          <div class="marca-linha">
+            <div>
+              <h1 class="marca-titulo">Tele<span>Tracks</span></h1>
+              <div class="subtitulo-atualizacao">
+                <span class="ponto-vivo" aria-hidden="true"></span>
+                <span id="texto-atualizacao">Carregando...</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              id="btn-recolher-painel"
+              class="btn-icone"
+              title="Recolher painel para ampliar o mapa"
+              aria-label="Recolher painel de motoristas"
+              aria-expanded="true"
+            >
+              <svg class="icone" aria-hidden="true">
+                <use href="assets/img/icons.svg#chevron-left"></use>
+              </svg>
+            </button>
+          </div>
+
+          <div class="indicadores">
+            <div class="indicador-card">
+              <svg class="icone indicador-icone-total" aria-hidden="true">
+                <use href="assets/img/icons.svg#truck"></use>
+              </svg>
+              <span class="indicador-valor" id="cont-total">0</span>
+              <span class="indicador-rotulo">Total</span>
+            </div>
+            <div class="indicador-card">
+              <svg class="icone indicador-icone-online" aria-hidden="true">
+                <use href="assets/img/icons.svg#wifi"></use>
+              </svg>
+              <span class="indicador-valor" id="cont-online">0</span>
+              <span class="indicador-rotulo">Online</span>
+            </div>
+            <div class="indicador-card">
+              <svg class="icone indicador-icone-offline" aria-hidden="true">
+                <use href="assets/img/icons.svg#wifi-off"></use>
+              </svg>
+              <span class="indicador-valor" id="cont-sem-sinal">0</span>
+              <span class="indicador-rotulo">Sem sinal</span>
+            </div>
+          </div>
+
+          <div class="busca-wrap">
+            <svg class="icone icone-sm" aria-hidden="true">
+              <use href="assets/img/icons.svg#search"></use>
+            </svg>
+            <input
+              type="search"
+              id="campo-busca"
+              class="campo-busca"
+              placeholder="Buscar motorista ou aparelho"
+              autocomplete="off"
+              aria-label="Buscar motorista ou aparelho"
+            />
+          </div>
+
+          <div class="filtros-linha" role="tablist" aria-label="Filtrar por status">
+            <button type="button" class="filtro-pill ativo" data-filtro="todos" role="tab" aria-selected="true">
+              Todos
+            </button>
+            <button type="button" class="filtro-pill" data-filtro="em_rota" role="tab" aria-selected="false">
+              Em rota
+            </button>
+            <button type="button" class="filtro-pill" data-filtro="no_cliente" role="tab" aria-selected="false">
+              No cliente
+            </button>
+            <button type="button" class="filtro-pill" data-filtro="sem_sinal" role="tab" aria-selected="false">
+              Sem sinal
+            </button>
+          </div>
+        </div>
+
+        <div id="banner-erro" class="banner-erro" role="alert" hidden>
+          <span id="texto-erro">Falha ao atualizar o mapa.</span>
+          <button type="button" id="btn-tentar-novamente" class="btn-tentar">
+            Tentar de novo
+          </button>
+        </div>
+
+        <div id="lista-veiculos" class="lista-motoristas">
+          <!-- Esqueleto inicial enquanto carrega -->
+          <div class="esqueleto-card" aria-hidden="true">
+            <div class="esqueleto-bola"></div>
+            <div class="esqueleto-linhas">
+              <div class="esqueleto-linha"></div>
+              <div class="esqueleto-linha curta"></div>
+            </div>
+          </div>
+          <div class="esqueleto-card" aria-hidden="true">
+            <div class="esqueleto-bola"></div>
+            <div class="esqueleto-linhas">
+              <div class="esqueleto-linha"></div>
+              <div class="esqueleto-linha curta"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Barra flutuante de ações no canto superior direito -->
+      <div class="acoes-mapa" role="toolbar" aria-label="Ações do mapa">
+        <button type="button" id="btn-atualizar" class="btn-acao-mapa" aria-label="Atualizar posições">
+          <svg class="icone icone-sm" aria-hidden="true">
+            <use href="assets/img/icons.svg#refresh-cw"></use>
+          </svg>
+          <span class="rotulo-acao">Atualizar</span>
+        </button>
+        <button type="button" id="btn-enquadrar" class="btn-acao-mapa" aria-label="Enquadrar todos os veículos">
+          <svg class="icone icone-sm" aria-hidden="true">
+            <use href="assets/img/icons.svg#maximize"></use>
+          </svg>
+          <span class="rotulo-acao">Enquadrar todos</span>
+        </button>
+        <button type="button" id="btn-alertas" class="btn-acao-mapa" aria-label="Abrir alertas" aria-expanded="false">
+          <svg class="icone icone-sm" aria-hidden="true">
+            <use href="assets/img/icons.svg#bell"></use>
+          </svg>
+          <span class="rotulo-acao">Alertas</span>
+          <span id="badge-alertas" class="badge-alertas" hidden>0</span>
+        </button>
+      </div>
+
+      <!-- Gaveta lateral direita de alertas (360px) -->
+      <section id="gaveta-alertas" class="gaveta-alertas" hidden aria-label="Alertas recentes">
+        <div class="gaveta-alertas-topo">
+          <div class="gaveta-alertas-linha">
+            <h2 class="gaveta-alertas-titulo">Alertas</h2>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button type="button" id="btn-marcar-lidos" class="btn-texto">
+                Marcar todos lidos
+              </button>
+              <button type="button" id="btn-fechar-alertas" class="btn-icone" aria-label="Fechar alertas">
+                <svg class="icone icone-sm" aria-hidden="true">
+                  <use href="assets/img/icons.svg#x"></use>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <label class="check-som">
+            <input type="checkbox" id="toggle-som-alertas" />
+            Aviso sonoro para novos alertas
+          </label>
+        </div>
+        <div id="lista-alertas" class="lista-alertas">
+          <div class="estado-vazio-box">Nenhum alerta recente.</div>
+        </div>
+      </section>
+
+      <!-- Cartão inferior de detalhe do motorista selecionado -->
+      <section id="detalhe-motorista" class="detalhe-motorista" hidden aria-label="Detalhes do motorista">
+        <div class="detalhe-topo">
+          <div>
+            <h2 id="detalhe-nome" class="detalhe-nome"></h2>
+            <div class="detalhe-entrega">
+              <svg class="icone icone-sm" aria-hidden="true">
+                <use href="assets/img/icons.svg#map-pin"></use>
+              </svg>
+              <span id="detalhe-subtitulo"></span>
+            </div>
+          </div>
+          <div class="detalhe-acoes-topo">
+            <span id="detalhe-status" class="status-badge"></span>
+            <button type="button" id="btn-fechar-detalhe" class="btn-icone" aria-label="Fechar detalhes">
+              <svg class="icone icone-sm" aria-hidden="true">
+                <use href="assets/img/icons.svg#x"></use>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="detalhe-metricas">
+          <div class="detalhe-bloco">
+            <svg class="icone icone-md detalhe-bloco-icone-chegada" aria-hidden="true">
+              <use href="assets/img/icons.svg#log-in"></use>
+            </svg>
+            <div>
+              <span class="detalhe-bloco-rotulo">Última chegada</span>
+              <span id="detalhe-chegada" class="detalhe-bloco-valor">—</span>
+            </div>
+          </div>
+          <div class="detalhe-bloco">
+            <svg class="icone icone-md detalhe-bloco-icone-tempo" aria-hidden="true">
+              <use href="assets/img/icons.svg#timer"></use>
+            </svg>
+            <div>
+              <span class="detalhe-bloco-rotulo">Tempo no local</span>
+              <span id="detalhe-tempo" class="detalhe-bloco-valor">—</span>
+            </div>
+          </div>
+          <div class="detalhe-bloco">
+            <svg class="icone icone-md detalhe-bloco-icone-saida" aria-hidden="true">
+              <use href="assets/img/icons.svg#log-out"></use>
+            </svg>
+            <div>
+              <span class="detalhe-bloco-rotulo">Última saída</span>
+              <span id="detalhe-saida" class="detalhe-bloco-valor">—</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script type="module" src="assets/js/mapa.js"></script>
+</body>
+</html>

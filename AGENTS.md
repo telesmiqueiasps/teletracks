@@ -1,0 +1,8 @@
+- Siga ESPECIFICACAO.md. Se algo estiver ambíguo, pergunte.
+- Trabalhe uma fase por vez e não antecipe as próximas.
+- Código com nomes claros, textos e comentários em português.
+- Nunca grave segredos no repositório.
+- Mudanças no banco só por nova migration.
+- Valide toda entrada; use consultas parametrizadas.
+- Rode os testes antes de dizer que a fase terminou.
+- Não invente o formato enviado pelo Traccar Client: confira no log real.

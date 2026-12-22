@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeleTracks — Clientes e Cercas</title>
+  <link rel="icon" type="image/png" href="assets/img/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="assets/css/tokens.css" />
+  <link rel="stylesheet" href="assets/css/mapa.css" />
+  <link rel="stylesheet" href="assets/css/painel.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra lateral escura -->
+    <nav class="nav-lateral" aria-label="Navegação principal">
+      <a href="mapa.html" class="nav-logo" aria-label="TeleTracks">
+        <img
+          src="assets/img/logo.png"
+          alt="TeleTracks"
+          onerror="this.hidden=true; this.parentElement.classList.add('sem-logo'); this.nextElementSibling.hidden=false;"
+        />
+        <svg class="icone icone-lg" aria-hidden="true" hidden>
+          <use href="assets/img/icons.svg#navigation"></use>
+        </svg>
+      </a>
+
+      <div class="nav-itens">
+        <a href="mapa.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#map"></use>
+          </svg>
+          <span>Mapa</span>
+        </a>
+        <a href="entregas.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#package"></use>
+          </svg>
+          <span>Entregas</span>
+        </a>
+        <a href="clientes.html" class="nav-link ativo" aria-current="page">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#building-2"></use>
+          </svg>
+          <span>Clientes</span>
+        </a>
+        <a href="motoristas.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#users"></use>
+          </svg>
+          <span>Motoristas</span>
+        </a>
+        <a href="relatorios.html" class="nav-link">
+          <svg class="icone icone-md" aria-hidden="true">
+            <use href="assets/img/icons.svg#chart-column"></use>
+          </svg>
+          <span>Relatórios</span>
+        </a>
+      </div>
+    </nav>
+
+    <!-- Palco com mapa em tela cheia + painel flutuante recolhível -->
+    <main id="palco-mapa" class="palco-mapa">
+      <div id="mapa" aria-label="Mapa de cercas de clientes"></div>
+
+      <button
+        type="button"
+        id="btn-expandir-painel"
+        class="btn-expandir-painel"
+        aria-label="Expandir painel de clientes"
+        aria-expanded="false"
+        hidden
+      >
+        <svg class="icone" aria-hidden="true">
+          <use href="assets/img/icons.svg#chevron-right"></use>
+        </svg>
+        <span>Clientes</span>
+        <span id="contador-clientes" class="btn-expandir-contador">0</span>
+      </button>
+
+      <aside id="painel-motoristas" class="painel-motoristas" aria-label="Lista de clientes">
+        <div class="puxador-mobile" aria-hidden="true">
+          <span class="puxador-barra"></span>
+        </div>
+
+        <div class="painel-cabecalho">
+          <div class="marca-linha">
+            <div>
+              <h1 class="marca-titulo">Clientes</h1>
+              <div class="subtitulo-atualizacao">
+                <span>Clique no mapa para marcar um local</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              id="btn-recolher-painel"
+              class="btn-icone"
+              title="Recolher painel"
+              aria-label="Recolher painel de clientes"
+              aria-expanded="true"
+            >
+              <svg class="icone" aria-hidden="true">
+                <use href="assets/img/icons.svg#chevron-left"></use>
+              </svg>
+            </button>
+          </div>
+
+          <button type="button" id="btn-novo" class="btn-tt btn-tt-primario" style="width:100%;">
+            <svg class="icone icone-sm" aria-hidden="true">
+              <use href="assets/img/icons.svg#plus"></use>
+            </svg>
+            <span>Novo cliente</span>
+          </button>
+
+          <div class="busca-wrap">
+            <svg class="icone icone-sm" aria-hidden="true">
+              <use href="assets/img/icons.svg#search"></use>
+            </svg>
+            <input
+              type="search"
+              id="busca-clientes"
+              class="campo-busca"
+              placeholder="Buscar cliente ou endereço"
+              autocomplete="off"
+              aria-label="Buscar cliente ou endereço"
+            />
+          </div>
+        </div>
+
+        <div id="caixa-erro" class="alerta-banner alerta-banner-erro" style="margin: 0 20px 12px;" hidden></div>
+        <div id="caixa-sucesso" class="alerta-banner alerta-banner-sucesso" style="margin: 0 20px 12px;" hidden></div>
+
+        <div id="lista-clientes" class="lista-motoristas">
+          <div class="estado-vazio-box">Carregando clientes...</div>
+        </div>
+      </aside>
+
+      <!-- Gaveta flutuante direita de cadastro/edição (sem bloquear o mapa para clicar/arrastar o pino) -->
+      <section id="gaveta-cliente" class="gaveta-alertas" style="top:20px; width:380px;" hidden aria-label="Formulário de cliente">
+        <div class="gaveta-form-topo">
+          <h2 id="titulo-form">Novo cliente</h2>
+          <button type="button" id="btn-fechar-form" class="btn-icone" aria-label="Fechar formulário">
+            <svg class="icone icone-sm" aria-hidden="true">
+              <use href="assets/img/icons.svg#x"></use>
+            </svg>
+          </button>
+        </div>
+
+        <form id="form-cliente" class="gaveta-form-corpo">
+          <div class="dica-cerca">
+            Clique no mapa ou arraste o pino para ajustar o ponto e deslize o raio vendo o círculo em tempo real.
+          </div>
+
+          <input type="hidden" id="cliente-id" />
+
+          <div class="campo-grupo">
+            <label for="cliente-nome">Nome do cliente *</label>
+            <input type="text" id="cliente-nome" class="campo-input" required maxlength="200" placeholder="Ex.: Supermercado Central" />
+          </div>
+
+          <div class="campo-grupo">
+            <label for="cliente-endereco">Endereço</label>
+            <input type="text" id="cliente-endereco" class="campo-input" maxlength="400" placeholder="Rua, número, bairro" />
+          </div>
+
+          <div class="linha-dois-campos">
+            <div class="campo-grupo">
+              <label for="cliente-lat">Latitude *</label>
+              <input type="number" id="cliente-lat" class="campo-input" step="0.000001" min="-90" max="90" required />
+            </div>
+            <div class="campo-grupo">
+              <label for="cliente-lon">Longitude *</label>
+              <input type="number" id="cliente-lon" class="campo-input" step="0.000001" min="-180" max="180" required />
+            </div>
+          </div>
+
+          <div class="campo-grupo">
+            <label for="cliente-raio">Raio da cerca (30 m a 10.000 m)</label>
+            <div class="linha-slider-raio">
+              <input type="range" id="cliente-raio-range" min="30" max="10000" step="10" value="5000" />
+              <input type="number" id="cliente-raio" class="campo-input" min="30" max="10000" step="10" value="5000" required />
+            </div>
+          </div>
+
+          <label class="check-linha">
+            <input type="checkbox" id="cliente-ativo" checked />
+            Cliente ativo na detecção
+          </label>
+
+          <div style="display:flex; gap:8px; margin-top:auto; padding-top:8px;">
+            <button type="submit" class="btn-tt btn-tt-primario" style="flex:1;">Salvar cliente</button>
+            <button type="button" id="btn-cancelar-form" class="btn-tt">Cancelar</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script type="module" src="assets/js/clientes.js"></script>
+</body>
+</html>

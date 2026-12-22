@@ -1,0 +1,60 @@
+# Blueprint de deploy da API TeleTracks no Render
+# Documentação: https://render.com/docs/blueprint-spec
+#
+# IMPORTANTE:
+# - Use um plano que NÃO hiberne (ex.: starter), para não perder posições do GPS.
+# - Mantenha numInstances: 1, pois o verificador periódico roda em memória na instância.
+# - Nunca grave segredos neste arquivo; variáveis com sync: false devem ser preenchidas
+#   diretamente no painel do Render.
+
+services:
+  - type: web
+    name: teletracks-api
+    runtime: python
+    rootDir: backend
+    plan: starter
+    numInstances: 1
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.4"
+
+      # Segredos e URLs específicos do ambiente (preencher no painel do Render)
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: INGEST_TOKEN
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+
+      # Parâmetros operacionais (ajustar antes do uso real em produção)
+      - key: TIMEZONE
+        value: America/Fortaleza
+      # ATENÇÃO: 5000 m serve apenas para testes iniciais.
+      # Antes de liberar para todos os motoristas, reduza para ~150 m
+      # e atualize também o raio dos clientes já cadastrados.
+      - key: RAIO_PADRAO_M
+        value: "5000"
+      - key: MIN_PERMANENCIA_SEG
+        value: "180"
+      - key: MARGEM_SAIDA_M
+        value: "50"
+      - key: PRECISAO_MAXIMA_M
+        value: "100"
+      - key: RETENCAO_DIAS
+        value: "90"
+      - key: DEBUG
+        value: "false"
+      - key: AUTH_DESABILITADA
+        value: "false"
