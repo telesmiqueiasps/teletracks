@@ -357,7 +357,63 @@
   cursor: pointer;
 }
 
-/* Gaveta ampla para planejamento de rotas e base da empresa */
+/* Modal amplo em tela quase cheia para planejamento de entregas e rotas */
+.modal-entrega-amplo {
+  position: fixed;
+  inset: 16px;
+  width: calc(100vw - 32px);
+  height: calc(100vh - 32px);
+  max-width: none;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+  z-index: 1250;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-entrega-amplo[hidden] {
+  display: none;
+}
+
+.modal-entrega-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 400px 1fr;
+  overflow: hidden;
+}
+
+.modal-entrega-sidebar {
+  overflow-y: auto;
+  padding: var(--space-5);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.modal-entrega-mapa-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--field);
+}
+
+.mapa-rota-cheio {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+}
+
+.cabecalho-impressao-rota {
+  display: none;
+}
+
+/* Gaveta ampla para base da empresa */
 .gaveta-form-larga {
   width: 520px;
   max-width: 96vw;
@@ -487,6 +543,89 @@
 @media (max-width: 900px) {
   .grade-cards {
     grid-template-columns: 1fr;
+  }
+
+  .modal-entrega-amplo {
+    inset: 8px;
+    width: calc(100vw - 16px);
+    height: calc(100vh - 16px);
+  }
+
+  .modal-entrega-grid {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .modal-entrega-sidebar {
+    overflow-y: visible;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mapa-rota-cheio {
+    min-height: 360px;
+    height: 50vh;
+  }
+}
+
+/* Modo de impressão / salvar PDF da rota planejada */
+@media print {
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  body.imprimindo-rota .app-shell,
+  body.imprimindo-rota .backdrop-gaveta,
+  body.imprimindo-rota #gaveta-empresa,
+  body.imprimindo-rota .gaveta-form-topo,
+  body.imprimindo-rota .modal-entrega-sidebar {
+    display: none !important;
+  }
+
+  body.imprimindo-rota #gaveta-entrega {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  body.imprimindo-rota .modal-entrega-grid {
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  body.imprimindo-rota .cabecalho-impressao-rota {
+    display: block !important;
+    padding: 0 0 12px 0;
+    margin-bottom: 12px;
+    border-bottom: 2px solid #0f172a;
+    color: #0f172a;
+  }
+
+  body.imprimindo-rota .cabecalho-impressao-rota h2 {
+    font-size: 18px;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+
+  body.imprimindo-rota .impressao-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px 16px;
+    font-size: 12px;
+  }
+
+  body.imprimindo-rota .mapa-rota-cheio {
+    width: 100% !important;
+    height: 145mm !important;
+    min-height: 145mm !important;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
   }
 }
 

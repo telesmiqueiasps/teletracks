@@ -39,6 +39,8 @@ const tituloGaveta = document.getElementById("titulo-gaveta-entrega");
 const btnAbrirNova = document.getElementById("btn-abrir-nova-entrega");
 const btnFechar = document.getElementById("btn-fechar-entrega");
 const btnCancelar = document.getElementById("btn-cancelar-entrega");
+const btnImprimirRota = document.getElementById("btn-imprimir-rota");
+const cabecalhoImpressao = document.getElementById("cabecalho-impressao-rota");
 
 const formEntrega = document.getElementById("form-entrega");
 const inputIdEdicao = document.getElementById("entrega-id-edicao");
@@ -716,10 +718,64 @@ formEmpresa.addEventListener("submit", async (e) => {
   }
 });
 
+function imprimirRotaAtual() {
+  const cli = estado.clientes.find((c) => c.id === selectCliente.value);
+  const mot = estado.motoristas.find((m) => m.id === selectMotorista.value);
+  const rota =
+    estado.rotaSelecionadaIdx !== null
+      ? estado.rotasAlternativas[estado.rotaSelecionadaIdx]
+      : null;
+
+  const clienteNome = escaparHtml(cli ? cli.nome : "Não selecionado");
+  const motoristaNome = escaparHtml(mot ? mot.nome : "Não selecionado");
+  const dataTexto = escaparHtml(inputData.value || "—");
+  const origemNome = escaparHtml(
+    estado.origemRotaAtual?.nome || estado.empresa?.nome || "—"
+  );
+  const rotaInfo = rota
+    ? `${escaparHtml(rota.nome)} · ${escaparHtml(formatarKm(rota.distancia_m))} · ${escaparHtml(formatarMinutos(rota.duracao_seg))}`
+    : "Sem rota traçada";
+  const notaTexto = escaparHtml(inputNota.value.trim() || "—");
+
+  cabecalhoImpressao.innerHTML = `
+    <h2>TeleTracks — Rota de Entrega</h2>
+    <div class="impressao-meta-grid">
+      <div><strong>Cliente:</strong> ${clienteNome}</div>
+      <div><strong>Motorista:</strong> ${motoristaNome}</div>
+      <div><strong>Data:</strong> ${dataTexto}</div>
+      <div><strong>Origem:</strong> ${origemNome}</div>
+      <div><strong>Rota:</strong> ${rotaInfo}</div>
+      <div><strong>Obs. / NF:</strong> ${notaTexto}</div>
+    </div>
+  `;
+
+  document.body.classList.add("imprimindo-rota");
+  if (mapaRota) {
+    mapaRota.invalidateSize();
+    desenharRotasPreview();
+  }
+
+  const limparAposImpressao = () => {
+    document.body.classList.remove("imprimindo-rota");
+    if (mapaRota) {
+      setTimeout(() => mapaRota.invalidateSize(), 60);
+    }
+    window.removeEventListener("afterprint", limparAposImpressao);
+  };
+  window.addEventListener("afterprint", limparAposImpressao);
+
+  setTimeout(() => {
+    window.print();
+  }, 220);
+}
+
 btnAbrirNova.addEventListener("click", () => abrirGavetaEntrega(null));
 btnFechar.addEventListener("click", fecharGavetaEntrega);
 btnCancelar.addEventListener("click", fecharGavetaEntrega);
 backdrop.addEventListener("click", fecharGavetaEntrega);
+if (btnImprimirRota) {
+  btnImprimirRota.addEventListener("click", imprimirRotaAtual);
+}
 
 btnAbrirEmpresa.addEventListener("click", abrirGavetaEmpresa);
 btnFecharEmpresa.addEventListener("click", fecharGavetaEmpresa);

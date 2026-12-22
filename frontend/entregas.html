@@ -147,89 +147,100 @@
     </main>
   </div>
 
-  <!-- Gaveta lateral direita: nova entrega / definir rota -->
+  <!-- Modal amplo em tela quase cheia: nova entrega / definir rota -->
   <div id="backdrop-entrega" class="backdrop-gaveta" hidden></div>
-  <section id="gaveta-entrega" class="gaveta-form gaveta-form-larga" hidden aria-label="Entrega e rota">
+  <section id="gaveta-entrega" class="modal-entrega-amplo" hidden aria-label="Entrega e rota">
     <div class="gaveta-form-topo">
       <h2 id="titulo-gaveta-entrega">Nova entrega</h2>
-      <button type="button" id="btn-fechar-entrega" class="btn-icone" aria-label="Fechar">
-        <svg class="icone icone-sm" aria-hidden="true">
-          <use href="assets/img/icons.svg#x"></use>
-        </svg>
-      </button>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button type="button" id="btn-imprimir-rota" class="btn-tt btn-tt-sm" title="Imprimir ou salvar PDF da rota">
+          <span>Imprimir / PDF</span>
+        </button>
+        <button type="button" id="btn-fechar-entrega" class="btn-icone" aria-label="Fechar">
+          <svg class="icone icone-sm" aria-hidden="true">
+            <use href="assets/img/icons.svg#x"></use>
+          </svg>
+        </button>
+      </div>
     </div>
 
-    <form id="form-entrega" class="gaveta-form-corpo">
-      <input type="hidden" id="entrega-id-edicao" />
+    <div class="modal-entrega-grid">
+      <form id="form-entrega" class="modal-entrega-sidebar">
+        <input type="hidden" id="entrega-id-edicao" />
 
-      <div class="campo-grupo">
-        <label for="entrega-cliente">Cliente (destino) *</label>
-        <select id="entrega-cliente" class="campo-select" required>
-          <option value="">Selecione...</option>
-        </select>
-      </div>
-      <div class="campo-grupo">
-        <label for="entrega-motorista">Motorista *</label>
-        <select id="entrega-motorista" class="campo-select" required>
-          <option value="">Selecione...</option>
-        </select>
-      </div>
-      <div class="linha-dois-campos">
         <div class="campo-grupo">
-          <label for="entrega-data">Data *</label>
-          <input type="date" id="entrega-data" class="campo-input" required />
+          <label for="entrega-cliente">Cliente (destino) *</label>
+          <select id="entrega-cliente" class="campo-select" required>
+            <option value="">Selecione...</option>
+          </select>
         </div>
         <div class="campo-grupo">
-          <label for="entrega-ordem">Ordem</label>
-          <input type="number" id="entrega-ordem" class="campo-input" min="1" placeholder="1" />
+          <label for="entrega-motorista">Motorista *</label>
+          <select id="entrega-motorista" class="campo-select" required>
+            <option value="">Selecione...</option>
+          </select>
         </div>
-      </div>
-      <div class="campo-grupo">
-        <label for="entrega-nota">Observação / NF</label>
-        <input type="text" id="entrega-nota" class="campo-input" maxlength="500" placeholder="Opcional" />
-      </div>
-
-      <!-- Planejamento de até 3 rotas alternativas -->
-      <div class="secao-rota">
-        <div class="secao-rota-topo">
-          <h3>Rota planejada (até 3 opções)</h3>
-          <button type="button" id="btn-calcular-rotas" class="btn-tt btn-tt-sm">
-            Calcular rotas
-          </button>
-        </div>
-
-        <label class="check-linha">
-          <input type="checkbox" id="check-usar-empresa" checked />
-          <span id="label-usar-empresa">Partir da base fixa da empresa</span>
-        </label>
-
-        <div id="campos-origem-custom" class="linha-dois-campos" hidden>
+        <div class="linha-dois-campos">
           <div class="campo-grupo">
-            <label for="origem-lat">Latitude origem</label>
-            <input type="number" id="origem-lat" class="campo-input" step="any" placeholder="-6.76" />
+            <label for="entrega-data">Data *</label>
+            <input type="date" id="entrega-data" class="campo-input" required />
           </div>
           <div class="campo-grupo">
-            <label for="origem-lon">Longitude origem</label>
-            <input type="number" id="origem-lon" class="campo-input" step="any" placeholder="-38.23" />
+            <label for="entrega-ordem">Ordem</label>
+            <input type="number" id="entrega-ordem" class="campo-input" min="1" placeholder="1" />
+          </div>
+        </div>
+        <div class="campo-grupo">
+          <label for="entrega-nota">Observação / NF</label>
+          <input type="text" id="entrega-nota" class="campo-input" maxlength="500" placeholder="Opcional" />
+        </div>
+
+        <!-- Planejamento de até 3 rotas alternativas -->
+        <div class="secao-rota">
+          <div class="secao-rota-topo">
+            <h3>Rota planejada (até 3 opções)</h3>
+            <button type="button" id="btn-calcular-rotas" class="btn-tt btn-tt-sm">
+              Calcular rotas
+            </button>
+          </div>
+
+          <label class="check-linha">
+            <input type="checkbox" id="check-usar-empresa" checked />
+            <span id="label-usar-empresa">Partir da base fixa da empresa</span>
+          </label>
+
+          <div id="campos-origem-custom" class="linha-dois-campos" hidden>
+            <div class="campo-grupo">
+              <label for="origem-lat">Latitude origem</label>
+              <input type="number" id="origem-lat" class="campo-input" step="any" placeholder="-6.76" />
+            </div>
+            <div class="campo-grupo">
+              <label for="origem-lon">Longitude origem</label>
+              <input type="number" id="origem-lon" class="campo-input" step="any" placeholder="-38.23" />
+            </div>
+          </div>
+
+          <div id="lista-opcoes-rota" class="lista-opcoes-rota">
+            <p class="dica-cerca">Selecione um cliente e clique em <strong>Calcular rotas</strong> para escolher entre até 3 caminhos até o destino.</p>
+          </div>
+
+          <div class="campo-grupo">
+            <label>Cor da rota no mapa</label>
+            <div id="paleta-cores" class="paleta-cores" role="radiogroup" aria-label="Cor da rota"></div>
           </div>
         </div>
 
-        <div id="mapa-rota-preview" class="mini-mapa-rota" aria-label="Prévia das rotas"></div>
-        <div id="lista-opcoes-rota" class="lista-opcoes-rota">
-          <p class="dica-cerca">Selecione um cliente e clique em <strong>Calcular rotas</strong> para escolher entre até 3 caminhos até o destino.</p>
+        <div style="display:flex; gap:8px; margin-top:auto; padding-top:8px;">
+          <button type="submit" id="btn-salvar-entrega" class="btn-tt btn-tt-primario" style="flex:1;">Salvar entrega</button>
+          <button type="button" id="btn-cancelar-entrega" class="btn-tt">Cancelar</button>
         </div>
+      </form>
 
-        <div class="campo-grupo">
-          <label>Cor da rota no mapa</label>
-          <div id="paleta-cores" class="paleta-cores" role="radiogroup" aria-label="Cor da rota"></div>
-        </div>
+      <div class="modal-entrega-mapa-wrap">
+        <div id="cabecalho-impressao-rota" class="cabecalho-impressao-rota"></div>
+        <div id="mapa-rota-preview" class="mapa-rota-cheio" aria-label="Prévia das rotas"></div>
       </div>
-
-      <div style="display:flex; gap:8px; margin-top:auto; padding-top:8px;">
-        <button type="submit" id="btn-salvar-entrega" class="btn-tt btn-tt-primario" style="flex:1;">Salvar entrega</button>
-        <button type="button" id="btn-cancelar-entrega" class="btn-tt">Cancelar</button>
-      </div>
-    </form>
+    </div>
   </section>
 
   <!-- Gaveta lateral direita: Base fixa da empresa -->
