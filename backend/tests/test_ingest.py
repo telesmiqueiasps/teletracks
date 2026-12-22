@@ -116,6 +116,30 @@ def test_ingest_aparelho_desconhecido_retorna_200_ignorado() -> None:
     sessao.commit.assert_not_awaited()
 
 
+def test_ingest_aceita_barra_final_sem_redirect_307() -> None:
+    """POST /ingest/{token}/ (com barra final enviada pelo Traccar Client) responde 200 sem 307."""
+    factory, _ = _criar_sessao_falsa([None])
+    app = criar_app()
+
+    with (
+        patch("app.routers.ingest.obter_config", return_value=_config_teste()),
+        patch("app.routers.ingest.obter_session_factory", return_value=factory),
+    ):
+        with TestClient(app) as client:
+            resp = client.post(
+                f"/ingest/{TOKEN_TESTE}/",
+                data={
+                    "id": "38852296",
+                    "lat": "-6.7516723",
+                    "lon": "-38.2469546",
+                    "timestamp": "1766318400",
+                },
+                follow_redirects=False,
+            )
+
+    assert resp.status_code == 200
+
+
 def test_ingest_formato_a_post_e_get_grava_posicao() -> None:
     """POST form-urlencoded e GET query string gravam a posição e fazem commit."""
     disp_id = uuid4()

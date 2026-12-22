@@ -238,6 +238,7 @@ async def gravar_posicoes(
 
 
 @router.api_route("/ingest/{token}", methods=["POST", "GET"])
+@router.api_route("/ingest/{token}/", methods=["POST", "GET"], include_in_schema=False)
 async def receber_posicao(token: str, request: Request) -> JSONResponse:
     """Recebe posições do Traccar Client nos formatos A (query/form) e B (JSON)."""
     config = obter_config()
