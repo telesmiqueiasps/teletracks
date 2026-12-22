@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import math
@@ -188,34 +189,76 @@ def avaliar_desvio_rota(
     )
 
 
-async def calcular_alternativas_osrm(
+def _ponto_desvio_perpendicular(
     origem_lat: float,
     origem_lon: float,
     destino_lat: float,
     destino_lon: float,
-    max_rotas: int = 3,
+    lado: float,
+    deslocamento_m: float,
+) -> tuple[float, float]:
+    """Calcula um waypoint deslocado perpendicularmente ao ponto médio A -> B."""
+    meio_lat = (origem_lat + destino_lat) / 2.0
+    meio_lon = (origem_lon + destino_lon) / 2.0
+
+    cos_lat = max(0.1, math.cos(math.radians(meio_lat)))
+    m_por_grau_lat = (math.pi / 180.0) * RAIO_TERRA_M
+    m_por_grau_lon = m_por_grau_lat * cos_lat
+
+    dx = (destino_lon - origem_lon) * m_por_grau_lon
+    dy = (destino_lat - origem_lat) * m_por_grau_lat
+    comp = math.hypot(dx, dy)
+    if comp < 1.0:
+        return meio_lat, meio_lon
+
+    # Vetor unitário perpendicular (-dy, dx) * lado (+1 esquerda, -1 direita)
+    px = (-dy / comp) * deslocamento_m * lado
+    py = (dx / comp) * deslocamento_m * lado
+
+    novo_lat = max(-89.9, min(89.9, meio_lat + (py / m_por_grau_lat)))
+    novo_lon = max(-179.9, min(179.9, meio_lon + (px / m_por_grau_lon)))
+    return novo_lat, novo_lon
+
+
+def _rotas_sao_similares(
+    rota_a: dict[str, Any],
+    rota_b: dict[str, Any],
+) -> bool:
+    """Verifica se duas rotas são praticamente iguais (evita duplicatas)."""
+    coords_a = rota_a.get("coordenadas") or []
+    coords_b = rota_b.get("coordenadas") or []
+    if len(coords_a) < 2 or len(coords_b) < 2:
+        return True
+
+    # Amostra até 7 pontos ao longo da rota B e mede distância média até a rota A
+    passo = max(1, len(coords_b) // 7)
+    amostra = coords_b[::passo]
+    distancias = [
+        distancia_ponto_rota_metros(p[0], p[1], coords_a) for p in amostra
+    ]
+    dist_max = max(distancias) if distancias else 0.0
+    dist_media = sum(distancias) / len(distancias) if distancias else 0.0
+
+    # Se quase todos os pontos ficam a menos de 80 m da outra rota, é a mesma via
+    return dist_media < 80.0 and dist_max < 200.0
+
+
+async def _consultar_osrm_raw(
+    client: httpx.AsyncClient,
+    pontos_lon_lat: list[tuple[float, float]],
+    alternatives: int = 1,
 ) -> list[dict[str, Any]]:
-    """Consulta o OSRM público e devolve até 3 rotas alternativas em [lat, lon]."""
-    url = (
-        f"{OSRM_BASE_URL}/"
-        f"{origem_lon:.6f},{origem_lat:.6f};{destino_lon:.6f},{destino_lat:.6f}"
-    )
+    """Executa uma chamada ao OSRM para uma lista de pontos (lon, lat)."""
+    trecho = ";".join(f"{lon:.6f},{lat:.6f}" for lon, lat in pontos_lon_lat)
+    url = f"{OSRM_BASE_URL}/{trecho}"
     params = {
-        "alternatives": str(max_rotas),
+        "alternatives": str(alternatives) if alternatives > 1 else "false",
         "overview": "full",
         "geometries": "geojson",
         "steps": "false",
     }
 
-    try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.get(url, params=params)
-    except httpx.HTTPError as exc:
-        logger.warning("Erro ao consultar OSRM: %s", exc)
-        raise ErroCalculoRota(
-            "Não foi possível conectar ao serviço de rotas (OSRM)."
-        ) from exc
-
+    resp = await client.get(url, params=params)
     if resp.status_code != 200:
         raise ErroCalculoRota(
             f"Serviço de rotas respondeu com erro HTTP {resp.status_code}."
@@ -223,12 +266,10 @@ async def calcular_alternativas_osrm(
 
     dados = resp.json()
     if dados.get("code") != "Ok" or not dados.get("routes"):
-        raise ErroCalculoRota(
-            "Não foi possível traçar uma rota rodoviária entre a origem e o cliente."
-        )
+        return []
 
-    rotas_formatadas: list[dict[str, Any]] = []
-    for idx, rota in enumerate(dados["routes"][:max_rotas], start=1):
+    saida: list[dict[str, Any]] = []
+    for rota in dados["routes"]:
         geom = rota.get("geometry") or {}
         coords_raw = geom.get("coordinates") or []
         if len(coords_raw) < 2:
@@ -236,20 +277,115 @@ async def calcular_alternativas_osrm(
         coordenadas = [
             [round(float(p[1]), 6), round(float(p[0]), 6)] for p in coords_raw
         ]
-        distancia_m = max(0, int(round(float(rota.get("distance", 0)))))
-        duracao_seg = max(0, int(round(float(rota.get("duration", 0)))))
+        saida.append(
+            {
+                "distancia_m": max(0, int(round(float(rota.get("distance", 0))))),
+                "duracao_seg": max(0, int(round(float(rota.get("duration", 0))))),
+                "coordenadas": coordenadas,
+            }
+        )
+    return saida
+
+
+async def calcular_alternativas_osrm(
+    origem_lat: float,
+    origem_lon: float,
+    destino_lat: float,
+    destino_lon: float,
+    max_rotas: int = 3,
+) -> list[dict[str, Any]]:
+    """Consulta o OSRM público e devolve até 3 rotas alternativas distintas em [lat, lon].
+
+    Quando o OSRM devolve menos de 3 rotas na consulta direta (comum em vias regionais),
+    tenta gerar rotas alternativas adicionais usando waypoints perpendiculares à esquerda
+    e à direita do trajeto principal, descartando duplicatas ou desvios exagerados.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            rotas_diretas = await _consultar_osrm_raw(
+                client,
+                [(origem_lon, origem_lat), (destino_lon, destino_lat)],
+                alternatives=max_rotas,
+            )
+
+            if not rotas_diretas:
+                raise ErroCalculoRota(
+                    "Não foi possível traçar uma rota rodoviária entre a origem e o cliente."
+                )
+
+            unicas: list[dict[str, Any]] = [rotas_diretas[0]]
+            for candidata in rotas_diretas[1:]:
+                if len(unicas) >= max_rotas:
+                    break
+                if not any(_rotas_sao_similares(existente, candidata) for existente in unicas):
+                    unicas.append(candidata)
+
+            # Se ainda faltam alternativas, consulta rotas via waypoints laterais em paralelo
+            if len(unicas) < max_rotas and unicas[0]["distancia_m"] >= 300:
+                dist_base = unicas[0]["distancia_m"]
+                deslocamento = max(350.0, min(8000.0, dist_base * 0.22))
+                wp_esq = _ponto_desvio_perpendicular(
+                    origem_lat, origem_lon, destino_lat, destino_lon, 1.0, deslocamento
+                )
+                wp_dir = _ponto_desvio_perpendicular(
+                    origem_lat, origem_lon, destino_lat, destino_lon, -1.0, deslocamento
+                )
+
+                tarefas = [
+                    _consultar_osrm_raw(
+                        client,
+                        [
+                            (origem_lon, origem_lat),
+                            (wp_esq[1], wp_esq[0]),
+                            (destino_lon, destino_lat),
+                        ],
+                        alternatives=1,
+                    ),
+                    _consultar_osrm_raw(
+                        client,
+                        [
+                            (origem_lon, origem_lat),
+                            (wp_dir[1], wp_dir[0]),
+                            (destino_lon, destino_lat),
+                        ],
+                        alternatives=1,
+                    ),
+                ]
+                extras = await asyncio.gather(*tarefas, return_exceptions=True)
+
+                candidatas_extra: list[dict[str, Any]] = []
+                for res_extra in extras:
+                    if isinstance(res_extra, list):
+                        candidatas_extra.extend(res_extra)
+
+                # Ordena alternativas extras por menor duração e filtra desvios absurdos (> 2x)
+                candidatas_extra.sort(key=lambda r: (r["duracao_seg"], r["distancia_m"]))
+                for cand in candidatas_extra:
+                    if len(unicas) >= max_rotas:
+                        break
+                    if dist_base > 0 and cand["distancia_m"] > dist_base * 2.2:
+                        continue
+                    if not any(_rotas_sao_similares(existente, cand) for existente in unicas):
+                        unicas.append(cand)
+    except ErroCalculoRota:
+        raise
+    except httpx.HTTPError as exc:
+        logger.warning("Erro ao consultar OSRM: %s", exc)
+        raise ErroCalculoRota(
+            "Não foi possível conectar ao serviço de rotas (OSRM)."
+        ) from exc
+
+    rotas_formatadas: list[dict[str, Any]] = []
+    for idx, rota in enumerate(unicas[:max_rotas], start=1):
         rotulo_tipo = "Principal" if idx == 1 else f"Alternativa {idx - 1}"
         rotas_formatadas.append(
             {
                 "indice": idx,
                 "nome": f"Rota {idx} ({rotulo_tipo})",
-                "distancia_m": distancia_m,
-                "duracao_seg": duracao_seg,
-                "coordenadas": coordenadas,
+                "distancia_m": rota["distancia_m"],
+                "duracao_seg": rota["duracao_seg"],
+                "coordenadas": rota["coordenadas"],
             }
         )
-
-    if not rotas_formatadas:
-        raise ErroCalculoRota("Nenhuma rota válida retornada pelo OSRM.")
 
     return rotas_formatadas

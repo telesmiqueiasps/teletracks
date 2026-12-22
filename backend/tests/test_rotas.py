@@ -232,3 +232,44 @@ def test_calcular_rotas_usa_base_empresa_e_retorna_tres_opcoes(monkeypatch) -> N
     assert dados["origem"]["nome"] == "Galpão Central"
     assert dados["destino"]["nome"] == "Mercado Central"
     assert len(dados["rotas"]) == 3
+
+
+def test_osrm_gera_alternativas_via_waypoints_quando_direta_retorna_uma() -> None:
+    """Quando a consulta direta retorna só 1 rota, gera até 3 alternativas via waypoints."""
+    import asyncio
+    from app.services.rotas import calcular_alternativas_osrm
+
+    rota_principal = [
+        {
+            "distancia_m": 4000,
+            "duracao_seg": 360,
+            "coordenadas": [[-6.76, -38.24], [-6.76, -38.22], [-6.76, -38.20]],
+        }
+    ]
+    rota_norte = [
+        {
+            "distancia_m": 4600,
+            "duracao_seg": 420,
+            "coordenadas": [[-6.76, -38.24], [-6.754, -38.22], [-6.76, -38.20]],
+        }
+    ]
+    rota_sul = [
+        {
+            "distancia_m": 4900,
+            "duracao_seg": 450,
+            "coordenadas": [[-6.76, -38.24], [-6.766, -38.22], [-6.76, -38.20]],
+        }
+    ]
+
+    with patch(
+        "app.services.rotas._consultar_osrm_raw",
+        new=AsyncMock(side_effect=[rota_principal, rota_norte, rota_sul]),
+    ):
+        rotas = asyncio.run(
+            calcular_alternativas_osrm(-6.76, -38.24, -6.76, -38.20, max_rotas=3)
+        )
+
+    assert len(rotas) == 3
+    assert rotas[0]["nome"] == "Rota 1 (Principal)"
+    assert rotas[1]["nome"] == "Rota 2 (Alternativa 1)"
+    assert rotas[2]["nome"] == "Rota 3 (Alternativa 2)"
