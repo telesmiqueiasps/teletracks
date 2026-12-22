@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-17 18 1024 1024">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="50" y1="60" x2="900" y2="980"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs>
+<!-- pino -->
+<path fill="url(#g)" d="M590 60C417 60 278 199 278 370c0 224 262 470 290 496a32 32 0 0 0 44 0c28-26 290-272 290-496C902 199 763 60 590 60z"/>
+<!-- T com ponta de seta: movimento -->
+<path fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round" d="M430 265H690V220L790 312L690 404V359H637V540H543V359H430Z"/>
+<!-- trilhas -->
+<g stroke="url(#g)" stroke-width="56" stroke-linecap="round"><path d="M90 290h120"/><path d="M50 420h160"/><path d="M130 550h120"/></g>
+<path fill="none" stroke="url(#g)" stroke-width="44" stroke-linecap="round" stroke-dasharray="70 80" d="M110 950c140 40 320 40 480-10"/>
+</svg>

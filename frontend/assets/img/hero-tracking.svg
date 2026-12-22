@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 520" role="img" aria-label="Caminhão chegando a uma zona de entrega">
+<defs>
+<linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#06B6D4"/></linearGradient>
+<linearGradient id="trailer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8FAFC"/><stop offset="1" stop-color="#CBD5E1"/></linearGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FEF08A" stop-opacity=".45"/><stop offset="1" stop-color="#FEF08A" stop-opacity="0"/></linearGradient>
+</defs>
+<g fill="none" stroke="#94A3B8" stroke-opacity=".16" stroke-width="2">
+<path d="M-10 120C120 100 210 190 330 150S540 70 730 110"/><path d="M-10 250C140 215 250 300 400 255S640 215 730 245"/><path d="M180 -10C200 80 150 150 190 250"/><path d="M560 -10C540 60 610 110 590 200"/>
+</g>
+<g fill="#94A3B8" fill-opacity=".25"><circle cx="120" cy="150" r="3"/><circle cx="330" cy="150" r="3"/><circle cx="620" cy="95" r="3"/><circle cx="460" cy="262" r="3"/><circle cx="190" cy="250" r="3"/></g>
+<rect x="-10" y="420" width="740" height="54" fill="#0F1A2E"/>
+<path d="M-10 420H730M-10 474H730" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>
+<path d="M-10 447H730" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-dasharray="24 20"/>
+<ellipse cx="530" cy="447" rx="168" ry="52" fill="#06B6D4" fill-opacity=".13" stroke="#22D3EE" stroke-width="2" stroke-dasharray="7 9"/>
+<ellipse cx="530" cy="447" rx="108" ry="33" fill="none" stroke="#22D3EE" stroke-opacity=".35" stroke-width="2"/>
+<ellipse cx="530" cy="447" rx="30" ry="9" fill="none" stroke="#22D3EE" stroke-width="2"><animate attributeName="rx" values="12;70" dur="2.4s" repeatCount="indefinite"/><animate attributeName="ry" values="4;20" dur="2.4s" repeatCount="indefinite"/><animate attributeName="stroke-opacity" values=".9;0" dur="2.4s" repeatCount="indefinite"/></ellipse>
+<g transform="translate(530 440)"><path d="M0 0C-5-5-36-42-36-65a36 36 0 1 1 72 0C36-42 5-5 0 0Z" fill="url(#brand)"/><circle cy="-65" r="14" fill="#fff"/><path d="M-5-65l4 4 8-9" fill="none" stroke="#2563EB" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M322 334C370 290 440 290 495 372" fill="none" stroke="#22D3EE" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 10"/>
+<g transform="translate(90 318)">
+<ellipse cx="150" cy="146" rx="152" ry="8" fill="#000" fill-opacity=".4"/>
+<polygon points="296,92 470,60 470,128 296,108" fill="url(#beam)"/>
+<rect width="196" height="112" rx="10" fill="url(#trailer)"/>
+<rect x="8" y="8" width="180" height="6" rx="3" fill="#fff" fill-opacity=".7"/>
+<rect y="68" width="196" height="26" fill="url(#brand)"/>
+<text x="14" y="87" font-family="Plus Jakarta Sans,Arial,sans-serif" font-weight="800" font-size="15" fill="#fff">TeleTracks</text>
+<rect x="196" y="84" width="8" height="28" fill="#1E293B"/>
+<path d="M202 24H246Q258 24 266 36L290 72Q296 80 296 90V112H202Z" fill="#2563EB"/>
+<path d="M214 38H244Q250 38 254 44L270 70H214Z" fill="#BAE6FD"/><path d="M222 40H236L222 68Z" fill="#fff" fill-opacity=".4"/>
+<rect x="202" y="96" width="94" height="6" fill="#1D4ED8"/><rect x="288" y="86" width="8" height="10" rx="3" fill="#FEF08A"/>
+<rect y="110" width="300" height="14" rx="4" fill="#1E293B"/>
+<line x1="232" y1="12" x2="232" y2="24" stroke="#CBD5E1" stroke-width="3"/><circle cx="232" cy="10" r="5" fill="#22D3EE"/><circle cx="232" cy="10" r="5" fill="none" stroke="#22D3EE" stroke-width="2"><animate attributeName="r" values="5;16" dur="1.8s" repeatCount="indefinite"/><animate attributeName="stroke-opacity" values="1;0" dur="1.8s" repeatCount="indefinite"/></circle>
+<g fill="#0B1220" stroke="#334155" stroke-width="4"><circle cx="44" cy="124" r="20"/><circle cx="92" cy="124" r="20"/><circle cx="248" cy="124" r="20"/></g>
+<g fill="#CBD5E1"><circle cx="44" cy="124" r="8"/><circle cx="92" cy="124" r="8"/><circle cx="248" cy="124" r="8"/></g>
+</g>
+</svg>
