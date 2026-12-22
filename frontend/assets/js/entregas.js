@@ -1,36 +1,88 @@
 /**
- * TeleTracks — Cadastro e acompanhamento de entregas do dia com linha do tempo.
+ * TeleTracks — Entregas, base fixa da empresa e escolha entre até 3 rotas alternativas.
  */
 
 import { chamarApi, escaparHtml, formatarHorario } from "./config.js";
+
+const CENTRO_PADRAO = [-6.76, -38.23];
+const CORES_PADRAO = [
+  "#2563EB",
+  "#EA580C",
+  "#7C3AED",
+  "#059669",
+  "#DB2777",
+  "#0891B2",
+  "#CA8A04",
+  "#DC2626",
+];
 
 const estado = {
   timezone: "America/Fortaleza",
   clientes: [],
   motoristas: [],
   entregas: [],
+  empresa: null,
+  coresPaleta: [...CORES_PADRAO],
+  rotasAlternativas: [],
+  rotaSelecionadaIdx: null,
+  origemRotaAtual: null,
+  corSelecionada: CORES_PADRAO[0],
 };
 
 const elErro = document.getElementById("caixa-erro");
 const elSucesso = document.getElementById("caixa-sucesso");
+
+// Gaveta entrega
 const backdrop = document.getElementById("backdrop-entrega");
 const gaveta = document.getElementById("gaveta-entrega");
+const tituloGaveta = document.getElementById("titulo-gaveta-entrega");
 const btnAbrirNova = document.getElementById("btn-abrir-nova-entrega");
 const btnFechar = document.getElementById("btn-fechar-entrega");
 const btnCancelar = document.getElementById("btn-cancelar-entrega");
 
 const formEntrega = document.getElementById("form-entrega");
+const inputIdEdicao = document.getElementById("entrega-id-edicao");
 const selectCliente = document.getElementById("entrega-cliente");
 const selectMotorista = document.getElementById("entrega-motorista");
 const inputData = document.getElementById("entrega-data");
 const inputOrdem = document.getElementById("entrega-ordem");
 const inputNota = document.getElementById("entrega-nota");
+const checkUsarEmpresa = document.getElementById("check-usar-empresa");
+const labelUsarEmpresa = document.getElementById("label-usar-empresa");
+const camposOrigemCustom = document.getElementById("campos-origem-custom");
+const inputOrigemLat = document.getElementById("origem-lat");
+const inputOrigemLon = document.getElementById("origem-lon");
+const btnCalcularRotas = document.getElementById("btn-calcular-rotas");
+const listaOpcoesRota = document.getElementById("lista-opcoes-rota");
+const paletaCoresEl = document.getElementById("paleta-cores");
 
+// Gaveta empresa
+const backdropEmpresa = document.getElementById("backdrop-empresa");
+const gavetaEmpresa = document.getElementById("gaveta-empresa");
+const btnAbrirEmpresa = document.getElementById("btn-abrir-empresa");
+const btnFecharEmpresa = document.getElementById("btn-fechar-empresa");
+const btnCancelarEmpresa = document.getElementById("btn-cancelar-empresa");
+const formEmpresa = document.getElementById("form-empresa");
+const inputEmpresaNome = document.getElementById("empresa-nome");
+const inputEmpresaEndereco = document.getElementById("empresa-endereco");
+const inputEmpresaLat = document.getElementById("empresa-lat");
+const inputEmpresaLon = document.getElementById("empresa-lon");
+
+// Filtros e tabela
 const filtroData = document.getElementById("filtro-data");
 const filtroMotorista = document.getElementById("filtro-motorista");
 const filtroStatus = document.getElementById("filtro-status");
 const btnFiltrar = document.getElementById("btn-filtrar");
 const tbodyEntregas = document.getElementById("tbody-entregas");
+
+// Mini-mapas Leaflet (inicializados sob demanda ao abrir cada gaveta)
+let mapaRota = null;
+let camadasRotaPreview = [];
+let marcadorOrigemPreview = null;
+let marcadorDestinoPreview = null;
+
+let mapaEmpresa = null;
+let marcadorEmpresa = null;
 
 function dataHojeLocal() {
   const agora = new Date();
@@ -52,15 +104,18 @@ function mostrarSucesso(msg) {
   elSucesso.hidden = false;
 }
 
-function abrirGaveta() {
-  backdrop.hidden = false;
-  gaveta.hidden = false;
-  selectCliente.focus();
+function formatarKm(metros) {
+  if (metros === null || metros === undefined) return "—";
+  return `${(Number(metros) / 1000).toFixed(1).replace(".", ",")} km`;
 }
 
-function fecharGaveta() {
-  backdrop.hidden = true;
-  gaveta.hidden = true;
+function formatarMinutos(segundos) {
+  if (segundos === null || segundos === undefined) return "—";
+  const min = Math.max(1, Math.round(Number(segundos) / 60));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const resto = min % 60;
+  return resto > 0 ? `${h}h ${resto}min` : `${h}h`;
 }
 
 function formatarDuracao(segundos) {
@@ -71,6 +126,308 @@ function formatarDuracao(segundos) {
   if (min < 60) return `${min} min ${seg}s`;
   const h = Math.floor(min / 60);
   return `${h}h ${min % 60}min`;
+}
+
+function proximaCorDisponivel() {
+  const usadas = new Set(
+    estado.entregas
+      .filter((e) => e.status === "pendente" || e.status === "no_local")
+      .map((e) => (e.cor_rota || "").toUpperCase())
+      .filter(Boolean)
+  );
+  for (const cor of estado.coresPaleta) {
+    if (!usadas.has(cor.toUpperCase())) return cor;
+  }
+  return estado.coresPaleta[0];
+}
+
+function renderizarPaletaCores() {
+  paletaCoresEl.innerHTML = estado.coresPaleta
+    .map((cor) => {
+      const sel = cor.toUpperCase() === estado.corSelecionada.toUpperCase();
+      return `
+        <button
+          type="button"
+          class="cor-bolinha ${sel ? "selecionada" : ""}"
+          data-cor="${cor}"
+          style="background:${cor};"
+          aria-label="Cor ${cor}"
+          aria-checked="${sel}"
+          role="radio"
+        ></button>
+      `;
+    })
+    .join("");
+
+  for (const btn of paletaCoresEl.querySelectorAll(".cor-bolinha")) {
+    btn.addEventListener("click", () => {
+      estado.corSelecionada = btn.dataset.cor;
+      renderizarPaletaCores();
+      desenharRotasPreview();
+    });
+  }
+}
+
+function garantirMapaRota() {
+  if (!mapaRota) {
+    mapaRota = L.map("mapa-rota-preview").setView(CENTRO_PADRAO, 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap",
+    }).addTo(mapaRota);
+
+    mapaRota.on("click", (ev) => {
+      if (checkUsarEmpresa.checked) return;
+      inputOrigemLat.value = ev.latlng.lat.toFixed(6);
+      inputOrigemLon.value = ev.latlng.lng.toFixed(6);
+      if (marcadorOrigemPreview) {
+        marcadorOrigemPreview.setLatLng(ev.latlng);
+      } else {
+        marcadorOrigemPreview = L.marker(ev.latlng)
+          .addTo(mapaRota)
+          .bindTooltip("Origem personalizada");
+      }
+    });
+  }
+  setTimeout(() => mapaRota.invalidateSize(), 60);
+}
+
+function limparPreviewRotas() {
+  for (const camada of camadasRotaPreview) {
+    if (mapaRota) mapaRota.removeLayer(camada);
+  }
+  camadasRotaPreview = [];
+  if (marcadorOrigemPreview && mapaRota) {
+    mapaRota.removeLayer(marcadorOrigemPreview);
+    marcadorOrigemPreview = null;
+  }
+  if (marcadorDestinoPreview && mapaRota) {
+    mapaRota.removeLayer(marcadorDestinoPreview);
+    marcadorDestinoPreview = null;
+  }
+}
+
+function desenharRotasPreview() {
+  if (!mapaRota) return;
+  limparPreviewRotas();
+
+  const bounds = [];
+  estado.rotasAlternativas.forEach((rota, idx) => {
+    const selecionada = idx === estado.rotaSelecionadaIdx;
+    const linha = L.polyline(rota.coordenadas, {
+      color: selecionada ? estado.corSelecionada : "#94A3B8",
+      weight: selecionada ? 6 : 4,
+      opacity: selecionada ? 0.95 : 0.55,
+      dashArray: selecionada ? null : "6 6",
+    }).addTo(mapaRota);
+
+    linha.on("click", () => {
+      estado.rotaSelecionadaIdx = idx;
+      renderizarOpcoesRota();
+      desenharRotasPreview();
+    });
+
+    if (selecionada) linha.bringToFront();
+    camadasRotaPreview.push(linha);
+    for (const pt of rota.coordenadas) bounds.push(pt);
+  });
+
+  if (estado.origemRotaAtual) {
+    const pt = [estado.origemRotaAtual.latitude, estado.origemRotaAtual.longitude];
+    marcadorOrigemPreview = L.circleMarker(pt, {
+      radius: 7,
+      color: "#0B1220",
+      fillColor: "#FFFFFF",
+      fillOpacity: 1,
+      weight: 3,
+    })
+      .addTo(mapaRota)
+      .bindTooltip(`Origem: ${escaparHtml(estado.origemRotaAtual.nome)}`);
+    bounds.push(pt);
+  }
+
+  const cli = estado.clientes.find((c) => c.id === selectCliente.value);
+  if (cli) {
+    const pt = [cli.latitude, cli.longitude];
+    marcadorDestinoPreview = L.circleMarker(pt, {
+      radius: 7,
+      color: "#FFFFFF",
+      fillColor: estado.corSelecionada,
+      fillOpacity: 1,
+      weight: 2,
+    })
+      .addTo(mapaRota)
+      .bindTooltip(`Destino: ${escaparHtml(cli.nome)}`);
+    bounds.push(pt);
+  }
+
+  if (bounds.length > 1) {
+    mapaRota.fitBounds(bounds, { padding: [24, 24] });
+  }
+}
+
+function renderizarOpcoesRota() {
+  if (estado.rotasAlternativas.length === 0) {
+    listaOpcoesRota.innerHTML =
+      '<p class="dica-cerca">Selecione um cliente e clique em <strong>Calcular rotas</strong> para escolher entre até 3 caminhos até o destino.</p>';
+    return;
+  }
+
+  listaOpcoesRota.innerHTML = estado.rotasAlternativas
+    .map((rota, idx) => {
+      const sel = idx === estado.rotaSelecionadaIdx;
+      return `
+        <button type="button" class="opcao-rota-card ${sel ? "selecionada" : ""}" data-rota-idx="${idx}">
+          <div>
+            <div class="opcao-rota-titulo">${escaparHtml(rota.nome)}</div>
+            <div class="opcao-rota-meta">${escaparHtml(formatarKm(rota.distancia_m))} · ${escaparHtml(formatarMinutos(rota.duracao_seg))}</div>
+          </div>
+          <span class="status-badge ${sel ? "status-em-rota" : "status-sem-sinal"}">
+            ${sel ? "Selecionada" : "Escolher"}
+          </span>
+        </button>
+      `;
+    })
+    .join("");
+
+  for (const card of listaOpcoesRota.querySelectorAll("[data-rota-idx]")) {
+    card.addEventListener("click", () => {
+      estado.rotaSelecionadaIdx = Number.parseInt(card.dataset.rotaIdx, 10);
+      renderizarOpcoesRota();
+      desenharRotasPreview();
+    });
+  }
+}
+
+function atualizarLabelEmpresa() {
+  if (estado.empresa) {
+    labelUsarEmpresa.textContent = `Partir da base da empresa (${estado.empresa.nome})`;
+  } else {
+    labelUsarEmpresa.textContent =
+      "Partir da base fixa da empresa (ainda não cadastrada)";
+  }
+}
+
+function abrirGavetaEntrega(entregaEdicao = null) {
+  estado.rotasAlternativas = [];
+  estado.rotaSelecionadaIdx = null;
+  estado.origemRotaAtual = null;
+
+  if (entregaEdicao) {
+    tituloGaveta.textContent = "Editar entrega e rota";
+    inputIdEdicao.value = entregaEdicao.id;
+    selectCliente.value = entregaEdicao.cliente_id;
+    selectCliente.disabled = true;
+    selectMotorista.value = entregaEdicao.motorista_id;
+    inputData.value = entregaEdicao.data || dataHojeLocal();
+    inputOrdem.value = entregaEdicao.ordem ?? "";
+    inputNota.value = entregaEdicao.nota || "";
+    estado.corSelecionada = entregaEdicao.cor_rota || proximaCorDisponivel();
+
+    if (entregaEdicao.rota_coordenadas && entregaEdicao.rota_coordenadas.length >= 2) {
+      estado.rotasAlternativas = [
+        {
+          indice: 1,
+          nome: entregaEdicao.rota_nome || "Rota salva",
+          distancia_m: entregaEdicao.rota_distancia_m,
+          duracao_seg: entregaEdicao.rota_duracao_seg,
+          coordenadas: entregaEdicao.rota_coordenadas,
+        },
+      ];
+      estado.rotaSelecionadaIdx = 0;
+      if (entregaEdicao.origem_lat != null && entregaEdicao.origem_lon != null) {
+        estado.origemRotaAtual = {
+          nome: entregaEdicao.origem_nome || "Origem",
+          latitude: entregaEdicao.origem_lat,
+          longitude: entregaEdicao.origem_lon,
+        };
+      }
+    }
+  } else {
+    tituloGaveta.textContent = "Nova entrega";
+    inputIdEdicao.value = "";
+    selectCliente.disabled = false;
+    selectCliente.value = "";
+    selectMotorista.value = "";
+    inputData.value = filtroData.value || dataHojeLocal();
+    inputOrdem.value = "";
+    inputNota.value = "";
+    estado.corSelecionada = proximaCorDisponivel();
+  }
+
+  checkUsarEmpresa.checked = Boolean(estado.empresa);
+  camposOrigemCustom.hidden = checkUsarEmpresa.checked;
+  atualizarLabelEmpresa();
+  renderizarPaletaCores();
+  renderizarOpcoesRota();
+
+  backdrop.hidden = false;
+  gaveta.hidden = false;
+  garantirMapaRota();
+  setTimeout(() => desenharRotasPreview(), 90);
+}
+
+function fecharGavetaEntrega() {
+  backdrop.hidden = true;
+  gaveta.hidden = true;
+}
+
+// --- Gaveta Base da Empresa ---
+function garantirMapaEmpresa() {
+  if (!mapaEmpresa) {
+    const centro = estado.empresa
+      ? [estado.empresa.latitude, estado.empresa.longitude]
+      : CENTRO_PADRAO;
+    mapaEmpresa = L.map("mapa-empresa").setView(centro, 14);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap",
+    }).addTo(mapaEmpresa);
+
+    mapaEmpresa.on("click", (ev) => {
+      inputEmpresaLat.value = ev.latlng.lat.toFixed(6);
+      inputEmpresaLon.value = ev.latlng.lng.toFixed(6);
+      atualizarMarcadorEmpresa(ev.latlng.lat, ev.latlng.lng);
+    });
+  }
+  setTimeout(() => {
+    mapaEmpresa.invalidateSize();
+    if (estado.empresa) {
+      atualizarMarcadorEmpresa(estado.empresa.latitude, estado.empresa.longitude);
+      mapaEmpresa.setView([estado.empresa.latitude, estado.empresa.longitude], 15);
+    }
+  }, 60);
+}
+
+function atualizarMarcadorEmpresa(lat, lon) {
+  if (!mapaEmpresa) return;
+  if (marcadorEmpresa) {
+    marcadorEmpresa.setLatLng([lat, lon]);
+  } else {
+    marcadorEmpresa = L.marker([lat, lon]).addTo(mapaEmpresa);
+  }
+}
+
+function abrirGavetaEmpresa() {
+  if (estado.empresa) {
+    inputEmpresaNome.value = estado.empresa.nome || "";
+    inputEmpresaEndereco.value = estado.empresa.endereco || "";
+    inputEmpresaLat.value = Number(estado.empresa.latitude).toFixed(6);
+    inputEmpresaLon.value = Number(estado.empresa.longitude).toFixed(6);
+  } else {
+    inputEmpresaNome.value = "Base da Empresa";
+    inputEmpresaEndereco.value = "";
+    inputEmpresaLat.value = "";
+    inputEmpresaLon.value = "";
+  }
+  backdropEmpresa.hidden = false;
+  gavetaEmpresa.hidden = false;
+  garantirMapaEmpresa();
+}
+
+function fecharGavetaEmpresa() {
+  backdropEmpresa.hidden = true;
+  gavetaEmpresa.hidden = true;
 }
 
 function badgeStatus(status) {
@@ -85,12 +442,15 @@ function badgeStatus(status) {
 }
 
 async function carregarApoio() {
-  const [resCli, resMot] = await Promise.all([
+  const [resCli, resMot, resEmp] = await Promise.all([
     chamarApi("/clientes?apenas_ativos=true"),
     chamarApi("/motoristas?apenas_ativos=true"),
+    chamarApi("/empresa").catch(() => ({ empresa: null })),
   ]);
   estado.clientes = resCli.clientes || [];
   estado.motoristas = resMot.motoristas || [];
+  estado.empresa = resEmp.empresa || null;
+  atualizarLabelEmpresa();
 
   selectCliente.innerHTML =
     '<option value="">Selecione...</option>' +
@@ -116,7 +476,7 @@ async function carregarApoio() {
 function renderizarEntregas() {
   if (estado.entregas.length === 0) {
     tbodyEntregas.innerHTML =
-      '<tr><td colspan="6"><div class="estado-vazio-box"><p>Nenhuma entrega encontrada para esta data.</p></div></td></tr>';
+      '<tr><td colspan="7"><div class="estado-vazio-box"><p>Nenhuma entrega encontrada para esta data.</p></div></td></tr>';
     return;
   }
 
@@ -129,6 +489,23 @@ function renderizarEntregas() {
         ? `<div class="motorista-sub">${escaparHtml(e.nota)}</div>`
         : "";
 
+      let rotaHtml = '<span class="motorista-sub">Sem rota definida</span>';
+      if (e.rota_coordenadas && e.rota_coordenadas.length >= 2) {
+        const cor = escaparHtml(e.cor_rota || "#2563EB");
+        const nomeRota = escaparHtml(e.rota_nome || "Rota ativa");
+        const km = escaparHtml(formatarKm(e.rota_distancia_m));
+        const badgeDesvio = e.em_desvio_rota
+          ? ' <span class="status-badge badge-desvio">Fora da rota</span>'
+          : "";
+        rotaHtml = `
+          <div class="rota-chip-tabela">
+            <span class="rota-ponto-cor" style="background:${cor};"></span>
+            <span>${nomeRota} (${km})</span>
+            ${badgeDesvio}
+          </div>
+        `;
+      }
+
       return `
         <tr>
           <td>${e.ordem ?? "—"}</td>
@@ -137,6 +514,7 @@ function renderizarEntregas() {
             ${notaHtml}
           </td>
           <td>${escaparHtml(e.motorista_nome)}</td>
+          <td>${rotaHtml}</td>
           <td>${badgeStatus(e.status)}</td>
           <td>
             <div class="timeline-chips">
@@ -155,12 +533,17 @@ function renderizarEntregas() {
             </div>
           </td>
           <td>
-            <select class="campo-select campo-select-sm" data-status-entrega="${escaparHtml(e.id)}" aria-label="Alterar status">
-              <option value="pendente" ${e.status === "pendente" ? "selected" : ""}>Pendente</option>
-              <option value="no_local" ${e.status === "no_local" ? "selected" : ""}>No local</option>
-              <option value="concluida" ${e.status === "concluida" ? "selected" : ""}>Concluída</option>
-              <option value="cancelada" ${e.status === "cancelada" ? "selected" : ""}>Cancelada</option>
-            </select>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="btn-tt btn-tt-sm" data-editar-entrega="${escaparHtml(e.id)}">
+                Rota
+              </button>
+              <select class="campo-select campo-select-sm" data-status-entrega="${escaparHtml(e.id)}" aria-label="Alterar status">
+                <option value="pendente" ${e.status === "pendente" ? "selected" : ""}>Pendente</option>
+                <option value="no_local" ${e.status === "no_local" ? "selected" : ""}>No local</option>
+                <option value="concluida" ${e.status === "concluida" ? "selected" : ""}>Concluída</option>
+                <option value="cancelada" ${e.status === "cancelada" ? "selected" : ""}>Cancelada</option>
+              </select>
+            </div>
           </td>
         </tr>
       `;
@@ -181,6 +564,15 @@ function renderizarEntregas() {
       }
     });
   }
+
+  for (const btn of tbodyEntregas.querySelectorAll("[data-editar-entrega]")) {
+    btn.addEventListener("click", () => {
+      const entrega = estado.entregas.find(
+        (item) => item.id === btn.dataset.editarEntrega
+      );
+      if (entrega) abrirGavetaEntrega(entrega);
+    });
+  }
 }
 
 async function carregarEntregas() {
@@ -193,41 +585,146 @@ async function carregarEntregas() {
     const dados = await chamarApi(`/entregas?${params.toString()}`);
     estado.timezone = dados.timezone || "America/Fortaleza";
     estado.entregas = dados.entregas || [];
+    if (Array.isArray(dados.cores_paleta) && dados.cores_paleta.length > 0) {
+      estado.coresPaleta = dados.cores_paleta;
+    }
     renderizarEntregas();
   } catch (erro) {
     mostrarErro(`Erro ao carregar entregas: ${erro.message}`);
   }
 }
 
+// Calcular até 3 rotas alternativas via OSRM
+btnCalcularRotas.addEventListener("click", async () => {
+  if (!selectCliente.value) {
+    mostrarErro("Selecione o cliente de destino antes de calcular as rotas.");
+    return;
+  }
+
+  const body = { cliente_id: selectCliente.value };
+  if (!checkUsarEmpresa.checked) {
+    const lat = Number.parseFloat(inputOrigemLat.value);
+    const lon = Number.parseFloat(inputOrigemLon.value);
+    if (Number.isNaN(lat) || Number.isNaN(lon)) {
+      mostrarErro("Clique no mini-mapa ou informe latitude e longitude da origem.");
+      return;
+    }
+    body.origem_lat = lat;
+    body.origem_lon = lon;
+  }
+
+  btnCalcularRotas.disabled = true;
+  btnCalcularRotas.textContent = "Calculando...";
+  try {
+    const res = await chamarApi("/entregas/calcular-rotas", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    estado.rotasAlternativas = res.rotas || [];
+    estado.origemRotaAtual = res.origem || null;
+    estado.rotaSelecionadaIdx = estado.rotasAlternativas.length > 0 ? 0 : null;
+    renderizarOpcoesRota();
+    desenharRotasPreview();
+  } catch (erro) {
+    mostrarErro(`Erro ao calcular rotas: ${erro.message}`);
+  } finally {
+    btnCalcularRotas.disabled = false;
+    btnCalcularRotas.textContent = "Calcular rotas";
+  }
+});
+
+checkUsarEmpresa.addEventListener("change", () => {
+  camposOrigemCustom.hidden = checkUsarEmpresa.checked;
+});
+
 formEntrega.addEventListener("submit", async (e) => {
   e.preventDefault();
+  const rotaEscolhida =
+    estado.rotaSelecionadaIdx !== null
+      ? estado.rotasAlternativas[estado.rotaSelecionadaIdx]
+      : null;
+
   const payload = {
-    cliente_id: selectCliente.value,
     motorista_id: selectMotorista.value,
     data: inputData.value,
     ordem: inputOrdem.value ? Number.parseInt(inputOrdem.value, 10) : null,
     nota: inputNota.value.trim() || null,
   };
+
+  if (rotaEscolhida) {
+    payload.rota_nome = rotaEscolhida.nome;
+    payload.rota_distancia_m = rotaEscolhida.distancia_m;
+    payload.rota_duracao_seg = rotaEscolhida.duracao_seg;
+    payload.rota_coordenadas = rotaEscolhida.coordenadas;
+    payload.cor_rota = estado.corSelecionada;
+    if (estado.origemRotaAtual) {
+      payload.origem_nome = estado.origemRotaAtual.nome;
+      payload.origem_lat = estado.origemRotaAtual.latitude;
+      payload.origem_lon = estado.origemRotaAtual.longitude;
+    }
+  }
+
+  const idEdicao = inputIdEdicao.value;
   try {
-    await chamarApi("/entregas", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    mostrarSucesso("Entrega cadastrada com sucesso.");
-    inputOrdem.value = "";
-    inputNota.value = "";
+    if (idEdicao) {
+      await chamarApi(`/entregas/${idEdicao}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      mostrarSucesso("Entrega e rota atualizadas com sucesso.");
+    } else {
+      payload.cliente_id = selectCliente.value;
+      await chamarApi("/entregas", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      mostrarSucesso("Entrega cadastrada com sucesso.");
+    }
     filtroData.value = inputData.value;
-    fecharGaveta();
+    fecharGavetaEntrega();
     await carregarEntregas();
   } catch (erro) {
-    mostrarErro(`Erro ao cadastrar entrega: ${erro.message}`);
+    mostrarErro(`Erro ao salvar entrega: ${erro.message}`);
   }
 });
 
-btnAbrirNova.addEventListener("click", abrirGaveta);
-btnFechar.addEventListener("click", fecharGaveta);
-btnCancelar.addEventListener("click", fecharGaveta);
-backdrop.addEventListener("click", fecharGaveta);
+formEmpresa.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const lat = Number.parseFloat(inputEmpresaLat.value);
+  const lon = Number.parseFloat(inputEmpresaLon.value);
+  if (Number.isNaN(lat) || Number.isNaN(lon)) {
+    mostrarErro("Clique no mapa para definir a localização da empresa.");
+    return;
+  }
+
+  try {
+    const res = await chamarApi("/empresa", {
+      method: "PUT",
+      body: JSON.stringify({
+        nome: inputEmpresaNome.value.trim(),
+        endereco: inputEmpresaEndereco.value.trim() || null,
+        latitude: lat,
+        longitude: lon,
+      }),
+    });
+    estado.empresa = res.empresa;
+    atualizarLabelEmpresa();
+    fecharGavetaEmpresa();
+    mostrarSucesso("Base fixa da empresa salva com sucesso.");
+  } catch (erro) {
+    mostrarErro(`Erro ao salvar base da empresa: ${erro.message}`);
+  }
+});
+
+btnAbrirNova.addEventListener("click", () => abrirGavetaEntrega(null));
+btnFechar.addEventListener("click", fecharGavetaEntrega);
+btnCancelar.addEventListener("click", fecharGavetaEntrega);
+backdrop.addEventListener("click", fecharGavetaEntrega);
+
+btnAbrirEmpresa.addEventListener("click", abrirGavetaEmpresa);
+btnFecharEmpresa.addEventListener("click", fecharGavetaEmpresa);
+btnCancelarEmpresa.addEventListener("click", fecharGavetaEmpresa);
+backdropEmpresa.addEventListener("click", fecharGavetaEmpresa);
 
 btnFiltrar.addEventListener("click", carregarEntregas);
 filtroData.addEventListener("change", carregarEntregas);

@@ -15,6 +15,7 @@ from app.routers.alertas import router as alertas_router
 from app.routers.auth import router as auth_router
 from app.routers.clientes import router as clientes_router
 from app.routers.dispositivos import router as dispositivos_router
+from app.routers.empresa import router as empresa_router
 from app.routers.entregas import router as entregas_router
 from app.routers.ingest import router as ingest_router
 from app.routers.mapa import router as mapa_router
@@ -79,6 +80,7 @@ def criar_app() -> FastAPI:
     aplicacao.include_router(visitas_router)
     aplicacao.include_router(motoristas_router)
     aplicacao.include_router(dispositivos_router)
+    aplicacao.include_router(empresa_router)
     aplicacao.include_router(entregas_router)
     aplicacao.include_router(alertas_router)
     aplicacao.include_router(relatorios_router)

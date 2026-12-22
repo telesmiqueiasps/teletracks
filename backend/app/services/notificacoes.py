@@ -198,3 +198,29 @@ async def registrar_alerta_sem_sinal(
         },
     )
     return mensagem
+
+
+async def registrar_alerta_desvio_rota(
+    sessao: AsyncSession,
+    dispositivo_id: str,
+    rotulo_aparelho: str,
+    cliente_nome: str,
+    distancia_m: float,
+    ocorrido_em: datetime,
+) -> str:
+    """Registra alerta de desvio de rota no painel e retorna a mensagem para o Telegram."""
+    dist_arred = int(round(distancia_m))
+    mensagem = (
+        f"Desvio de rota: {rotulo_aparelho} saiu da rota para "
+        f"{cliente_nome} ({dist_arred} m fora do trajeto)."
+    )
+    await sessao.execute(
+        SQL_INSERIR_ALERTA_CONDICAO,
+        {
+            "tipo": "desvio_rota",
+            "dispositivo_id": dispositivo_id,
+            "mensagem": mensagem,
+            "ocorrido_em": ocorrido_em,
+        },
+    )
+    return mensagem

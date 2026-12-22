@@ -11,6 +11,12 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
   <link rel="stylesheet" href="assets/css/tokens.css" />
   <link rel="stylesheet" href="assets/css/mapa.css" />
   <link rel="stylesheet" href="assets/css/painel.css" />
@@ -68,9 +74,15 @@
       <header class="cabecalho-pagina">
         <div>
           <h1>Entregas</h1>
-          <p>Acompanhe o status e a linha do tempo de chegada, saída e permanência.</p>
+          <p>Defina rotas até o cliente, acompanhe desvios e a linha do tempo de cada viagem.</p>
         </div>
         <div class="acoes-cabecalho">
+          <button type="button" id="btn-abrir-empresa" class="btn-tt">
+            <svg class="icone icone-sm" aria-hidden="true">
+              <use href="assets/img/icons.svg#map-pin"></use>
+            </svg>
+            <span>Base da empresa</span>
+          </button>
           <button type="button" id="btn-filtrar" class="btn-tt">
             <svg class="icone icone-sm" aria-hidden="true">
               <use href="assets/img/icons.svg#refresh-cw"></use>
@@ -120,13 +132,14 @@
                 <th>#</th>
                 <th>Cliente</th>
                 <th>Motorista</th>
+                <th>Rota</th>
                 <th>Status</th>
                 <th>Linha do tempo</th>
-                <th>Alterar status</th>
+                <th>Ações</th>
               </tr>
             </thead>
             <tbody id="tbody-entregas">
-              <tr><td colspan="6" class="estado-vazio-box">Carregando entregas...</td></tr>
+              <tr><td colspan="7" class="estado-vazio-box">Carregando entregas...</td></tr>
             </tbody>
           </table>
         </div>
@@ -134,11 +147,11 @@
     </main>
   </div>
 
-  <!-- Gaveta lateral direita: nova entrega -->
+  <!-- Gaveta lateral direita: nova entrega / definir rota -->
   <div id="backdrop-entrega" class="backdrop-gaveta" hidden></div>
-  <section id="gaveta-entrega" class="gaveta-form" hidden aria-label="Nova entrega">
+  <section id="gaveta-entrega" class="gaveta-form gaveta-form-larga" hidden aria-label="Entrega e rota">
     <div class="gaveta-form-topo">
-      <h2>Nova entrega</h2>
+      <h2 id="titulo-gaveta-entrega">Nova entrega</h2>
       <button type="button" id="btn-fechar-entrega" class="btn-icone" aria-label="Fechar">
         <svg class="icone icone-sm" aria-hidden="true">
           <use href="assets/img/icons.svg#x"></use>
@@ -147,8 +160,10 @@
     </div>
 
     <form id="form-entrega" class="gaveta-form-corpo">
+      <input type="hidden" id="entrega-id-edicao" />
+
       <div class="campo-grupo">
-        <label for="entrega-cliente">Cliente *</label>
+        <label for="entrega-cliente">Cliente (destino) *</label>
         <select id="entrega-cliente" class="campo-select" required>
           <option value="">Selecione...</option>
         </select>
@@ -174,13 +189,100 @@
         <input type="text" id="entrega-nota" class="campo-input" maxlength="500" placeholder="Opcional" />
       </div>
 
+      <!-- Planejamento de até 3 rotas alternativas -->
+      <div class="secao-rota">
+        <div class="secao-rota-topo">
+          <h3>Rota planejada (até 3 opções)</h3>
+          <button type="button" id="btn-calcular-rotas" class="btn-tt btn-tt-sm">
+            Calcular rotas
+          </button>
+        </div>
+
+        <label class="check-linha">
+          <input type="checkbox" id="check-usar-empresa" checked />
+          <span id="label-usar-empresa">Partir da base fixa da empresa</span>
+        </label>
+
+        <div id="campos-origem-custom" class="linha-dois-campos" hidden>
+          <div class="campo-grupo">
+            <label for="origem-lat">Latitude origem</label>
+            <input type="number" id="origem-lat" class="campo-input" step="any" placeholder="-6.76" />
+          </div>
+          <div class="campo-grupo">
+            <label for="origem-lon">Longitude origem</label>
+            <input type="number" id="origem-lon" class="campo-input" step="any" placeholder="-38.23" />
+          </div>
+        </div>
+
+        <div id="mapa-rota-preview" class="mini-mapa-rota" aria-label="Prévia das rotas"></div>
+        <div id="lista-opcoes-rota" class="lista-opcoes-rota">
+          <p class="dica-cerca">Selecione um cliente e clique em <strong>Calcular rotas</strong> para escolher entre até 3 caminhos até o destino.</p>
+        </div>
+
+        <div class="campo-grupo">
+          <label>Cor da rota no mapa</label>
+          <div id="paleta-cores" class="paleta-cores" role="radiogroup" aria-label="Cor da rota"></div>
+        </div>
+      </div>
+
       <div style="display:flex; gap:8px; margin-top:auto; padding-top:8px;">
-        <button type="submit" class="btn-tt btn-tt-primario" style="flex:1;">Salvar entrega</button>
+        <button type="submit" id="btn-salvar-entrega" class="btn-tt btn-tt-primario" style="flex:1;">Salvar entrega</button>
         <button type="button" id="btn-cancelar-entrega" class="btn-tt">Cancelar</button>
       </div>
     </form>
   </section>
 
+  <!-- Gaveta lateral direita: Base fixa da empresa -->
+  <div id="backdrop-empresa" class="backdrop-gaveta" hidden></div>
+  <section id="gaveta-empresa" class="gaveta-form gaveta-form-larga" hidden aria-label="Endereço fixo da empresa">
+    <div class="gaveta-form-topo">
+      <h2>Base fixa da empresa</h2>
+      <button type="button" id="btn-fechar-empresa" class="btn-icone" aria-label="Fechar">
+        <svg class="icone icone-sm" aria-hidden="true">
+          <use href="assets/img/icons.svg#x"></use>
+        </svg>
+      </button>
+    </div>
+
+    <form id="form-empresa" class="gaveta-form-corpo">
+      <p class="dica-cerca">
+        Defina o endereço fixo do galpão/empresa clicando no mapa abaixo. Ele será usado automaticamente como ponto de partida ao traçar rotas para os clientes.
+      </p>
+
+      <div class="campo-grupo">
+        <label for="empresa-nome">Nome da base *</label>
+        <input type="text" id="empresa-nome" class="campo-input" required maxlength="200" placeholder="Ex.: Galpão Central" />
+      </div>
+      <div class="campo-grupo">
+        <label for="empresa-endereco">Endereço</label>
+        <input type="text" id="empresa-endereco" class="campo-input" maxlength="400" placeholder="Rua, número, bairro, cidade" />
+      </div>
+
+      <div id="mapa-empresa" class="mini-mapa-rota" aria-label="Mapa da base da empresa"></div>
+
+      <div class="linha-dois-campos">
+        <div class="campo-grupo">
+          <label for="empresa-lat">Latitude *</label>
+          <input type="number" id="empresa-lat" class="campo-input" step="any" required />
+        </div>
+        <div class="campo-grupo">
+          <label for="empresa-lon">Longitude *</label>
+          <input type="number" id="empresa-lon" class="campo-input" step="any" required />
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:auto; padding-top:8px;">
+        <button type="submit" class="btn-tt btn-tt-primario" style="flex:1;">Salvar base da empresa</button>
+        <button type="button" id="btn-cancelar-empresa" class="btn-tt">Cancelar</button>
+      </div>
+    </form>
+  </section>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
   <script type="module" src="assets/js/entregas.js"></script>
 </body>
 </html>

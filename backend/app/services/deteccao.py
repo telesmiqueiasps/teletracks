@@ -18,7 +18,15 @@ from app.services.geofence import (
     PontoGps,
     avaliar_posicao,
 )
-from app.services.notificacoes import registrar_alerta_visita
+from app.services.notificacoes import (
+    registrar_alerta_desvio_rota,
+    registrar_alerta_visita,
+)
+from app.services.rotas import (
+    TOLERANCIA_DESVIO_PADRAO_M,
+    avaliar_desvio_rota,
+    geojson_para_coordenadas_lat_lon,
+)
 from app.services.traccar_parser import PosicaoRecebida
 
 logger = logging.getLogger(__name__)
@@ -160,6 +168,99 @@ SQL_POSICOES_PRECISAS_DESDE = text(
     order by fix_time asc
     """
 )
+
+SQL_ENTREGA_COM_ROTA_ATIVA = text(
+    """
+    select
+      e.id::text as id,
+      c.nome as cliente_nome,
+      ST_AsGeoJSON(e.rota_geom) as rota_geojson,
+      e.tolerancia_desvio_m,
+      e.pontos_fora_rota,
+      e.em_desvio_rota
+    from entregas e
+    join clientes c on c.id = e.cliente_id
+    where e.motorista_id = cast(:motorista_id as uuid)
+      and e.data = :data_local
+      and e.status = 'pendente'
+      and e.rota_geom is not null
+    order by e.ordem asc nulls last
+    limit 1
+    """
+)
+
+SQL_ATUALIZAR_DESVIO_ENTREGA = text(
+    """
+    update entregas
+    set
+      pontos_fora_rota = :pontos_fora_rota,
+      em_desvio_rota = :em_desvio_rota
+    where id = cast(:entrega_id as uuid)
+    """
+)
+
+
+async def _verificar_desvio_rota_dispositivo(
+    sessao: AsyncSession,
+    dispositivo_id: str,
+    motorista_id: str | None,
+    rotulo_aparelho: str,
+    pontos: list[PontoGps],
+    timezone_nome: str,
+) -> list[str]:
+    """Avalia se o motorista saiu da rota planejada na entrega pendente do dia."""
+    if not motorista_id or not pontos:
+        return []
+
+    data_local = pontos[-1].fix_time.astimezone(ZoneInfo(timezone_nome)).date()
+    res = await sessao.execute(
+        SQL_ENTREGA_COM_ROTA_ATIVA,
+        {"motorista_id": motorista_id, "data_local": data_local},
+    )
+    entrega = res.mappings().first()
+    if entrega is None:
+        return []
+
+    coordenadas = geojson_para_coordenadas_lat_lon(entrega.get("rota_geojson"))
+    if not coordenadas or len(coordenadas) < 2:
+        return []
+
+    tolerancia_m = int(entrega.get("tolerancia_desvio_m") or TOLERANCIA_DESVIO_PADRAO_M)
+    pontos_fora = int(entrega.get("pontos_fora_rota") or 0)
+    em_desvio = bool(entrega.get("em_desvio_rota"))
+    mensagens: list[str] = []
+
+    for ponto in pontos:
+        resultado = avaliar_desvio_rota(
+            lat=ponto.latitude,
+            lon=ponto.longitude,
+            coordenadas=coordenadas,
+            tolerancia_m=tolerancia_m,
+            pontos_fora_atual=pontos_fora,
+            em_desvio_atual=em_desvio,
+        )
+        pontos_fora = resultado.pontos_fora
+        em_desvio = resultado.em_desvio
+        if resultado.disparar_alerta:
+            msg = await registrar_alerta_desvio_rota(
+                sessao=sessao,
+                dispositivo_id=dispositivo_id,
+                rotulo_aparelho=rotulo_aparelho,
+                cliente_nome=str(entrega["cliente_nome"]),
+                distancia_m=resultado.distancia_m,
+                ocorrido_em=ponto.fix_time,
+            )
+            mensagens.append(msg)
+
+    await sessao.execute(
+        SQL_ATUALIZAR_DESVIO_ENTREGA,
+        {
+            "entrega_id": entrega["id"],
+            "pontos_fora_rota": pontos_fora,
+            "em_desvio_rota": em_desvio,
+        },
+    )
+    return mensagens
 
 
 async def _buscar_entrega_para_visita(
@@ -458,7 +559,7 @@ async def processar_geofence_dispositivo(
             )
             for row in res_pos.mappings().all()
         ]
-        return await _processar_sequencia(
+        mensagens = await _processar_sequencia(
             sessao=sessao,
             dispositivo_id=dispositivo_id,
             motorista_id=motorista_id,
@@ -467,8 +568,19 @@ async def processar_geofence_dispositivo(
             clientes=clientes,
             config=config,
         )
+        mensagens.extend(
+            await _verificar_desvio_rota_dispositivo(
+                sessao=sessao,
+                dispositivo_id=dispositivo_id,
+                motorista_id=motorista_id,
+                rotulo_aparelho=rotulo,
+                pontos=precisas,
+                timezone_nome=config.timezone,
+            )
+        )
+        return mensagens
 
-    return await _processar_sequencia(
+    mensagens = await _processar_sequencia(
         sessao=sessao,
         dispositivo_id=dispositivo_id,
         motorista_id=motorista_id,
@@ -477,3 +589,14 @@ async def processar_geofence_dispositivo(
         clientes=clientes,
         config=config,
     )
+    mensagens.extend(
+        await _verificar_desvio_rota_dispositivo(
+            sessao=sessao,
+            dispositivo_id=dispositivo_id,
+            motorista_id=motorista_id,
+            rotulo_aparelho=rotulo,
+            pontos=precisas,
+            timezone_nome=config.timezone,
+        )
+    )
+    return mensagens

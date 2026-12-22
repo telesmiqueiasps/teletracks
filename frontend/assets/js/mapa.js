@@ -14,6 +14,16 @@ const INTERVALO_ATUALIZACAO_MS = 15_000;
 const CENTRO_PADRAO = [-6.76, -38.23];
 const LIMITE_DESATUALIZADO_MIN = 5;
 const VELOCIDADE_MIN_MOVIMENTO_KMH = 3;
+const CORES_ROTAS_FALLBACK = [
+  "#2563EB",
+  "#EA580C",
+  "#7C3AED",
+  "#059669",
+  "#DB2777",
+  "#0891B2",
+  "#CA8A04",
+  "#DC2626",
+];
 
 const estado = {
   timezone: "America/Fortaleza",
@@ -22,6 +32,7 @@ const estado = {
   visitas: [],
   entregasHoje: [],
   alertas: [],
+  empresa: null,
   busca: "",
   filtroStatus: "todos",
   selecionadoId: null,
@@ -31,6 +42,8 @@ const estado = {
   ultimoAlertaId: null,
   marcadores: new Map(),
   circulosClientes: new Map(),
+  rotasEntregas: new Map(),
+  marcadorEmpresa: null,
 };
 
 const palcoMapa = document.getElementById("palco-mapa");
@@ -282,6 +295,9 @@ function textoSubtituloCartao(disp, st) {
   }
   const entrega = obterProximaEntrega(disp);
   if (entrega) {
+    if (entrega.em_desvio_rota) {
+      return `Fora da rota · destino: ${entrega.cliente_nome}`;
+    }
     return `A caminho: ${entrega.cliente_nome}`;
   }
   if (disp.motorista_nome && disp.identificador) {
@@ -669,6 +685,85 @@ function atualizarCercasClientes() {
   }
 }
 
+function atualizarRotasNoMapa() {
+  const entregasAtivas = estado.entregasHoje.filter(
+    (e) =>
+      (e.status === "pendente" || e.status === "no_local") &&
+      Array.isArray(e.rota_coordenadas) &&
+      e.rota_coordenadas.length >= 2
+  );
+
+  const idsAtuais = new Set();
+
+  entregasAtivas.forEach((e, idx) => {
+    idsAtuais.add(e.id);
+    const corBase =
+      e.cor_rota || CORES_ROTAS_FALLBACK[idx % CORES_ROTAS_FALLBACK.length];
+    const emDesvio = Boolean(e.em_desvio_rota);
+    const corLinha = emDesvio ? "#DC2626" : corBase;
+    const kmTexto =
+      e.rota_distancia_m != null
+        ? ` · ${(Number(e.rota_distancia_m) / 1000).toFixed(1).replace(".", ",")} km`
+        : "";
+    const avisoDesvio = emDesvio ? " · FORA DA ROTA" : "";
+    const tooltip = `${escaparHtml(e.motorista_nome)} → ${escaparHtml(e.cliente_nome)}${kmTexto}${avisoDesvio}`;
+
+    const estilo = {
+      color: corLinha,
+      weight: emDesvio ? 6 : 5,
+      opacity: 0.85,
+      dashArray: emDesvio ? "10 6" : null,
+    };
+
+    const existente = estado.rotasEntregas.get(e.id);
+    if (existente) {
+      existente.setLatLngs(e.rota_coordenadas);
+      existente.setStyle(estilo);
+      existente.setTooltipContent(tooltip);
+    } else {
+      const linha = L.polyline(e.rota_coordenadas, estilo)
+        .addTo(mapa)
+        .bindTooltip(tooltip, { sticky: true });
+      estado.rotasEntregas.set(e.id, linha);
+    }
+  });
+
+  for (const [id, linha] of estado.rotasEntregas.entries()) {
+    if (!idsAtuais.has(id)) {
+      mapa.removeLayer(linha);
+      estado.rotasEntregas.delete(id);
+    }
+  }
+}
+
+async function carregarBaseEmpresa() {
+  try {
+    const dados = await chamarApi("/empresa");
+    const emp = dados.empresa;
+    estado.empresa = emp || null;
+    if (!emp) return;
+
+    const coords = [emp.latitude, emp.longitude];
+    const rotulo = `Base: ${escaparHtml(emp.nome)}`;
+    if (estado.marcadorEmpresa) {
+      estado.marcadorEmpresa.setLatLng(coords);
+      estado.marcadorEmpresa.setTooltipContent(rotulo);
+    } else {
+      estado.marcadorEmpresa = L.circleMarker(coords, {
+        radius: 8,
+        color: "#0B1220",
+        fillColor: "#FFFFFF",
+        fillOpacity: 1,
+        weight: 3,
+      })
+        .addTo(mapa)
+        .bindTooltip(rotulo);
+    }
+  } catch {
+    // Base da empresa opcional
+  }
+}
+
 async function carregarClientesNoMapa() {
   try {
     const dados = await chamarApi("/clientes?apenas_ativos=true");
@@ -727,6 +822,7 @@ async function carregarMapa() {
     renderizarLista();
     atualizarMarcadores();
     atualizarCercasClientes();
+    atualizarRotasNoMapa();
     renderizarDetalhe();
 
     if (!estado.jaEnquadrou && estado.marcadores.size > 0) {
@@ -812,6 +908,7 @@ btnFecharDetalhe.addEventListener("click", () => {
 
 carregarMapa();
 carregarClientesNoMapa();
+carregarBaseEmpresa();
 carregarAlertas();
 setInterval(() => {
   carregarMapa();
