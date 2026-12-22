@@ -209,13 +209,21 @@ function limparPreviewRotas() {
   }
 }
 
-function desenharRotasPreview() {
+function desenharRotasPreview(opcoes = {}) {
+  const { modoImpressao = false } = opcoes;
   if (!mapaRota) return;
   limparPreviewRotas();
 
   const bounds = [];
+  const boundsSelecionada = [];
+
   estado.rotasAlternativas.forEach((rota, idx) => {
     const selecionada = idx === estado.rotaSelecionadaIdx;
+    // Na impressão, destaca apenas a rota escolhida (se houver uma selecionada)
+    if (modoImpressao && estado.rotaSelecionadaIdx !== null && !selecionada) {
+      return;
+    }
+
     const linha = L.polyline(rota.coordenadas, {
       color: selecionada ? estado.corSelecionada : "#94A3B8",
       weight: selecionada ? 6 : 4,
@@ -231,40 +239,58 @@ function desenharRotasPreview() {
 
     if (selecionada) linha.bringToFront();
     camadasRotaPreview.push(linha);
-    for (const pt of rota.coordenadas) bounds.push(pt);
+    for (const pt of rota.coordenadas) {
+      bounds.push(pt);
+      if (selecionada) boundsSelecionada.push(pt);
+    }
   });
 
   if (estado.origemRotaAtual) {
     const pt = [estado.origemRotaAtual.latitude, estado.origemRotaAtual.longitude];
     marcadorOrigemPreview = L.circleMarker(pt, {
-      radius: 7,
+      radius: 8,
       color: "#0B1220",
       fillColor: "#FFFFFF",
       fillOpacity: 1,
       weight: 3,
     })
       .addTo(mapaRota)
-      .bindTooltip(`Origem: ${escaparHtml(estado.origemRotaAtual.nome)}`);
+      .bindTooltip(`Origem: ${escaparHtml(estado.origemRotaAtual.nome)}`, {
+        permanent: modoImpressao,
+        direction: "top",
+        offset: [0, -8],
+      });
     bounds.push(pt);
+    boundsSelecionada.push(pt);
   }
 
   const cli = estado.clientes.find((c) => c.id === selectCliente.value);
   if (cli) {
     const pt = [cli.latitude, cli.longitude];
     marcadorDestinoPreview = L.circleMarker(pt, {
-      radius: 7,
+      radius: 8,
       color: "#FFFFFF",
       fillColor: estado.corSelecionada,
       fillOpacity: 1,
-      weight: 2,
+      weight: 3,
     })
       .addTo(mapaRota)
-      .bindTooltip(`Destino: ${escaparHtml(cli.nome)}`);
+      .bindTooltip(`Destino: ${escaparHtml(cli.nome)}`, {
+        permanent: modoImpressao,
+        direction: "top",
+        offset: [0, -8],
+      });
     bounds.push(pt);
+    boundsSelecionada.push(pt);
   }
 
-  if (bounds.length > 1) {
-    mapaRota.fitBounds(bounds, { padding: [24, 24] });
+  const alvoBounds =
+    modoImpressao && boundsSelecionada.length > 1 ? boundsSelecionada : bounds;
+  if (alvoBounds.length > 1) {
+    mapaRota.fitBounds(alvoBounds, {
+      padding: modoImpressao ? [48, 48] : [28, 28],
+      animate: false,
+    });
   }
 }
 
@@ -750,23 +776,29 @@ function imprimirRotaAtual() {
   `;
 
   document.body.classList.add("imprimindo-rota");
-  if (mapaRota) {
-    mapaRota.invalidateSize();
-    desenharRotasPreview();
-  }
 
   const limparAposImpressao = () => {
     document.body.classList.remove("imprimindo-rota");
     if (mapaRota) {
-      setTimeout(() => mapaRota.invalidateSize(), 60);
+      setTimeout(() => {
+        mapaRota.invalidateSize(false);
+        desenharRotasPreview({ modoImpressao: false });
+      }, 80);
     }
     window.removeEventListener("afterprint", limparAposImpressao);
   };
   window.addEventListener("afterprint", limparAposImpressao);
 
+  // Recalcula o tamanho e o zoom do Leaflet já nas dimensões exatas da folha antes de abrir o print
   setTimeout(() => {
-    window.print();
-  }, 220);
+    if (mapaRota) {
+      mapaRota.invalidateSize(false);
+      desenharRotasPreview({ modoImpressao: true });
+    }
+    setTimeout(() => {
+      window.print();
+    }, 550);
+  }, 100);
 }
 
 btnAbrirNova.addEventListener("click", () => abrirGavetaEntrega(null));

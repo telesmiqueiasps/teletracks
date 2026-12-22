@@ -568,64 +568,81 @@
   }
 }
 
+/* Layout de preparação para impressão (aplicado antes de window.print() para o Leaflet enquadrar certo) */
+body.imprimindo-rota .app-shell,
+body.imprimindo-rota .backdrop-gaveta,
+body.imprimindo-rota #gaveta-empresa,
+body.imprimindo-rota .gaveta-form-topo,
+body.imprimindo-rota .modal-entrega-sidebar {
+  display: none !important;
+}
+
+body.imprimindo-rota #gaveta-entrega {
+  position: static !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+  display: block !important;
+  padding: 12px;
+}
+
+body.imprimindo-rota .modal-entrega-grid {
+  display: block !important;
+  overflow: visible !important;
+}
+
+body.imprimindo-rota .cabecalho-impressao-rota {
+  display: block !important;
+  padding: 0 0 12px 0;
+  margin-bottom: 12px;
+  border-bottom: 2px solid #0f172a;
+  color: #0f172a;
+}
+
+body.imprimindo-rota .cabecalho-impressao-rota h2 {
+  font-size: 18px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+body.imprimindo-rota .impressao-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px 16px;
+  font-size: 12px;
+}
+
+body.imprimindo-rota .mapa-rota-cheio {
+  width: 265mm !important;
+  max-width: 100% !important;
+  height: 145mm !important;
+  min-height: 145mm !important;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+body.imprimindo-rota .leaflet-control-zoom {
+  display: none !important;
+}
+
 /* Modo de impressão / salvar PDF da rota planejada */
 @media print {
   @page {
     size: landscape;
-    margin: 12mm;
-  }
-
-  body.imprimindo-rota .app-shell,
-  body.imprimindo-rota .backdrop-gaveta,
-  body.imprimindo-rota #gaveta-empresa,
-  body.imprimindo-rota .gaveta-form-topo,
-  body.imprimindo-rota .modal-entrega-sidebar {
-    display: none !important;
+    margin: 10mm;
   }
 
   body.imprimindo-rota #gaveta-entrega {
-    position: static !important;
-    inset: auto !important;
-    width: 100% !important;
-    height: auto !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-    overflow: visible !important;
-    display: block !important;
-  }
-
-  body.imprimindo-rota .modal-entrega-grid {
-    display: block !important;
-    overflow: visible !important;
-  }
-
-  body.imprimindo-rota .cabecalho-impressao-rota {
-    display: block !important;
-    padding: 0 0 12px 0;
-    margin-bottom: 12px;
-    border-bottom: 2px solid #0f172a;
-    color: #0f172a;
-  }
-
-  body.imprimindo-rota .cabecalho-impressao-rota h2 {
-    font-size: 18px;
-    font-weight: 800;
-    margin-bottom: 6px;
-  }
-
-  body.imprimindo-rota .impressao-meta-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px 16px;
-    font-size: 12px;
+    padding: 0 !important;
   }
 
   body.imprimindo-rota .mapa-rota-cheio {
     width: 100% !important;
     height: 145mm !important;
     min-height: 145mm !important;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
   }
 }
 
