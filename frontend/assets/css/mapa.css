@@ -129,6 +129,20 @@ body {
   color: #ffffff;
 }
 
+.nav-sair {
+  margin-top: auto;
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.nav-sair:hover {
+  background: rgba(220, 38, 38, 0.16);
+  color: #fca5a5;
+}
+
 .nav-link.ativo {
   background: var(--nav-active);
   color: #ffffff;
@@ -1069,6 +1083,12 @@ body {
     min-width: 44px;
     min-height: 44px;
     padding: 6px 8px;
+  }
+
+  .nav-sair {
+    margin-top: 0;
+    width: auto;
+    flex-shrink: 0;
   }
 
   .nav-link.ativo::before {

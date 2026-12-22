@@ -12,6 +12,7 @@ from app.core.config import obter_config
 from app.core.db import encerrar_conexao_banco, verificar_conexao_banco
 from app.core.logging import configurar_logs
 from app.routers.alertas import router as alertas_router
+from app.routers.auth import router as auth_router
 from app.routers.clientes import router as clientes_router
 from app.routers.dispositivos import router as dispositivos_router
 from app.routers.entregas import router as entregas_router
@@ -71,6 +72,7 @@ def criar_app() -> FastAPI:
         }
         return JSONResponse(status_code=status_code, content=conteudo)
 
+    aplicacao.include_router(auth_router)
     aplicacao.include_router(ingest_router)
     aplicacao.include_router(mapa_router)
     aplicacao.include_router(clientes_router)

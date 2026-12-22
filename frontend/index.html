@@ -3,17 +3,81 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="refresh" content="0; url=mapa.html" />
-  <title>TeleTracks</title>
-  <link rel="stylesheet" href="assets/css/estilo.css" />
+  <title>TeleTracks — Entrar</title>
+  <link rel="icon" type="image/png" href="assets/img/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="assets/css/tokens.css" />
+  <link rel="stylesheet" href="assets/css/login.css" />
 </head>
 <body>
-  <main class="estado-vazio" style="margin-top: 64px;">
-    <h1>TeleTracks</h1>
-    <p style="margin: 12px 0 20px;">
-      Abrindo o painel de monitoramento...
-    </p>
-    <a href="mapa.html" class="btn btn-primario">Abrir mapa</a>
+  <main class="login-palco">
+    <section class="login-cartao" aria-labelledby="titulo-login">
+      <div class="login-cabecalho">
+        <div class="login-logo-wrap">
+          <img
+            src="assets/img/logo.png"
+            alt="TeleTracks"
+            class="login-logo-img"
+            onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+          />
+          <div class="login-logo-fallback" aria-hidden="true" hidden>
+            <svg class="icone-logo">
+              <use href="assets/img/icons.svg#navigation"></use>
+            </svg>
+          </div>
+        </div>
+        <h1 id="titulo-login" class="login-marca">
+          <span>Tele</span><span class="marca-destaque">Tracks</span>
+        </h1>
+        <p class="login-subtitulo">Acompanhamento de entregas em tempo real</p>
+      </div>
+
+      <div id="aviso-login" class="login-aviso" role="alert" hidden></div>
+
+      <form id="form-login" class="login-form" novalidate>
+        <div class="login-campo">
+          <label for="input-email">E-mail</label>
+          <input
+            id="input-email"
+            name="email"
+            type="email"
+            autocomplete="username"
+            placeholder="nome@empresa.com.br"
+            required
+          />
+        </div>
+
+        <div class="login-campo">
+          <label for="input-senha">Senha</label>
+          <input
+            id="input-senha"
+            name="senha"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Digite sua senha"
+            required
+          />
+        </div>
+
+        <button type="submit" id="btn-entrar" class="login-btn">
+          <svg class="icone-btn" aria-hidden="true">
+            <use href="assets/img/icons.svg#log-in"></use>
+          </svg>
+          <span id="texto-btn-entrar">Entrar no painel</span>
+        </button>
+      </form>
+
+      <p class="login-rodape">
+        Acesso restrito à equipe autorizada.
+      </p>
+    </section>
   </main>
+
+  <script type="module" src="assets/js/login.js"></script>
 </body>
 </html>
