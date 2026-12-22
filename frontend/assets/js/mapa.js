@@ -13,10 +13,12 @@ import {
 const INTERVALO_ATUALIZACAO_MS = 15_000;
 const CENTRO_PADRAO = [-6.76, -38.23];
 const LIMITE_DESATUALIZADO_MIN = 5;
+const VELOCIDADE_MIN_MOVIMENTO_KMH = 3;
 
 const estado = {
   timezone: "America/Fortaleza",
   dispositivos: [],
+  clientes: [],
   visitas: [],
   entregasHoje: [],
   alertas: [],
@@ -140,7 +142,12 @@ function formatarDuracaoMinutos(segundos) {
 }
 
 function nomeExibicao(disp) {
-  return disp.motorista_nome || disp.identificador || "Sem nome";
+  return disp.placa || disp.motorista_nome || disp.identificador || "Sem nome";
+}
+
+function textoPlacaMarcador(disp) {
+  if (disp.placa) return String(disp.placa).toUpperCase();
+  return disp.motorista_nome || disp.identificador || "—";
 }
 
 function iniciais(texto) {
@@ -190,11 +197,12 @@ function obterProximaEntrega(disp) {
 }
 
 /**
- * Classificação de status na ordem exata da Seção 8 do DESIGN.md:
+ * Classificação de status:
  * 1. Sem sinal (>= 15 min sem receber)
  * 2. Desatualizado (posição com mais de 5 min)
  * 3. No cliente (visita confirmada aberta)
- * 4. Em rota (demais casos)
+ * 4. Parado (velocidade ausente ou abaixo de 3 km/h)
+ * 5. Em rota (em movimento >= 3 km/h)
  */
 function calcularStatus(disp) {
   const visitaAberta = obterVisitaConfirmadaAberta(disp.dispositivo_id);
@@ -233,6 +241,23 @@ function calcularStatus(disp) {
       classeMarcador: "marcador-no-cliente",
       ocultarVelocidade: false,
       visitaAberta,
+    };
+  }
+
+  const velocidade =
+    disp.velocidade_kmh !== null && disp.velocidade_kmh !== undefined
+      ? Number(disp.velocidade_kmh)
+      : 0;
+
+  if (Number.isNaN(velocidade) || velocidade < VELOCIDADE_MIN_MOVIMENTO_KMH) {
+    return {
+      chave: "parado",
+      rotulo: "Parado",
+      classeBadge: "status-parado",
+      classeAvatar: "avatar-parado",
+      classeMarcador: "marcador-parado",
+      ocultarVelocidade: false,
+      visitaAberta: null,
     };
   }
 
@@ -279,11 +304,11 @@ function textoVelocidade(disp, st) {
 }
 
 function criarIconeMarcador(disp, st, selecionado) {
-  const nome = escaparHtml(nomeExibicao(disp));
+  const placa = escaparHtml(textoPlacaMarcador(disp));
   const vel = textoVelocidade(disp, st);
   const textoEtiqueta = st.ocultarVelocidade
-    ? `${nome} · ${st.rotulo}`
-    : `${nome} · ${vel}`;
+    ? `${st.rotulo}`
+    : `${st.rotulo} · ${vel}`;
 
   const etiquetaHtml = selecionado
     ? `<div class="marcador-etiqueta">${textoEtiqueta}</div>`
@@ -299,6 +324,7 @@ function criarIconeMarcador(disp, st, selecionado) {
             <use href="assets/img/icons.svg#truck"></use>
           </svg>
         </div>
+        <div class="marcador-placa">${placa}</div>
         ${etiquetaHtml}
       </div>
     `,
@@ -360,6 +386,7 @@ function renderizarLista() {
     const st = calcularStatus(disp);
 
     if (estado.filtroStatus === "em_rota" && st.chave !== "em_rota") return false;
+    if (estado.filtroStatus === "parado" && st.chave !== "parado") return false;
     if (estado.filtroStatus === "no_cliente" && st.chave !== "no_cliente") return false;
     if (estado.filtroStatus === "sem_sinal" && st.chave !== "sem_sinal") return false;
 
@@ -597,43 +624,56 @@ function renderizarAlertas() {
   }
 }
 
+function atualizarCercasClientes() {
+  // Exibe no mapa apenas cercas de clientes com entrega ativa hoje (pendente ou no_local)
+  const clientesComViagemAtiva = new Set(
+    estado.entregasHoje
+      .filter((e) => e.status === "pendente" || e.status === "no_local")
+      .map((e) => e.cliente_id)
+  );
+
+  const idsAtuais = new Set();
+
+  for (const cli of estado.clientes) {
+    if (!clientesComViagemAtiva.has(cli.id)) continue;
+
+    idsAtuais.add(cli.id);
+    const centro = [cli.latitude, cli.longitude];
+    const rotulo = `${escaparHtml(cli.nome)} (${cli.raio_m} m)`;
+    const existente = estado.circulosClientes.get(cli.id);
+
+    if (existente) {
+      existente.setLatLng(centro);
+      existente.setRadius(cli.raio_m);
+      existente.setTooltipContent(rotulo);
+    } else {
+      const circulo = L.circle(centro, {
+        radius: cli.raio_m,
+        color: "#06B6D4",
+        weight: 2,
+        dashArray: "6 5",
+        fillColor: "#06B6D4",
+        fillOpacity: 0.14,
+      })
+        .addTo(mapa)
+        .bindTooltip(rotulo);
+      estado.circulosClientes.set(cli.id, circulo);
+    }
+  }
+
+  for (const [id, circulo] of estado.circulosClientes.entries()) {
+    if (!idsAtuais.has(id)) {
+      mapa.removeLayer(circulo);
+      estado.circulosClientes.delete(id);
+    }
+  }
+}
+
 async function carregarClientesNoMapa() {
   try {
     const dados = await chamarApi("/clientes?apenas_ativos=true");
-    const clientes = dados.clientes || [];
-    const idsAtuais = new Set();
-
-    for (const cli of clientes) {
-      idsAtuais.add(cli.id);
-      const centro = [cli.latitude, cli.longitude];
-      const rotulo = `${escaparHtml(cli.nome)} (${cli.raio_m} m)`;
-      const existente = estado.circulosClientes.get(cli.id);
-
-      if (existente) {
-        existente.setLatLng(centro);
-        existente.setRadius(cli.raio_m);
-        existente.setTooltipContent(rotulo);
-      } else {
-        const circulo = L.circle(centro, {
-          radius: cli.raio_m,
-          color: "#06B6D4",
-          weight: 2,
-          dashArray: "6 5",
-          fillColor: "#06B6D4",
-          fillOpacity: 0.14,
-        })
-          .addTo(mapa)
-          .bindTooltip(rotulo);
-        estado.circulosClientes.set(cli.id, circulo);
-      }
-    }
-
-    for (const [id, circulo] of estado.circulosClientes.entries()) {
-      if (!idsAtuais.has(id)) {
-        mapa.removeLayer(circulo);
-        estado.circulosClientes.delete(id);
-      }
-    }
+    estado.clientes = dados.clientes || [];
+    atualizarCercasClientes();
   } catch {
     // Falha ao carregar cercas não impede o mapa de veículos
   }
@@ -686,6 +726,7 @@ async function carregarMapa() {
     renderizarResumo();
     renderizarLista();
     atualizarMarcadores();
+    atualizarCercasClientes();
     renderizarDetalhe();
 
     if (!estado.jaEnquadrou && estado.marcadores.size > 0) {

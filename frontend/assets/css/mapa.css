@@ -546,6 +546,10 @@ body {
   background: var(--primary);
 }
 
+.avatar-parado {
+  background: #475569;
+}
+
 .avatar-no-cliente {
   background: var(--success);
 }
@@ -594,6 +598,11 @@ body {
 .status-em-rota {
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+.status-parado {
+  background: #e2e8f0;
+  color: #334155;
 }
 
 .status-no-cliente {
@@ -1011,6 +1020,11 @@ body {
   background: var(--primary);
 }
 
+.marcador-parado .marcador-circulo,
+.marcador-parado .marcador-halo {
+  background: #475569;
+}
+
 .marcador-no-cliente .marcador-circulo,
 .marcador-no-cliente .marcador-halo {
   background: var(--success);
@@ -1024,6 +1038,31 @@ body {
 .marcador-sem-sinal .marcador-circulo,
 .marcador-sem-sinal .marcador-halo {
   background: var(--offline);
+}
+
+.marcador-placa {
+  position: absolute;
+  left: 50%;
+  top: 50px;
+  transform: translateX(-50%);
+  background: var(--surface);
+  color: var(--text);
+  border: 1.5px solid var(--nav);
+  border-top: 3px solid var(--primary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.22);
+  pointer-events: none;
+}
+
+.marcador-sem-sinal .marcador-placa {
+  border-top-color: var(--offline);
+  color: var(--muted);
 }
 
 .marcador-etiqueta {
